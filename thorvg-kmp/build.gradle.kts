@@ -636,7 +636,7 @@ tasks.register<Exec>("publishWasmNpm") {
 }
 
 // Kotlin/Wasm tests cannot synchronously initialize the Emscripten module;
-// examples/thorvg_wasm is the runtime integration check.
+// the per-example wasm executables (examples/wasm) are the runtime checks.
 tasks.matching { it.name == "wasmJsTest" }.configureEach {
     enabled = false
 }

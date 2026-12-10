@@ -1,8 +1,7 @@
 /*
  * Copyright (c) 2026 Enaium
  *
- * Ported from the official ThorVG examples (thorvg/thorvg.example):
- * src/Animation.cpp, src/GifAnimation.cpp and src/SaverGif.cpp.
+ * Ported from the official ThorVG example src/Animation.cpp.
  *
  * Permission is hereby granted, free of charge, to any person obtaining a copy
  * of this software and associated documentation files (the "Software"), to deal
@@ -29,109 +28,64 @@ import cn.enaium.thorvg.TvgAnimation
 import cn.enaium.thorvg.TvgCanvas
 import cn.enaium.thorvg.TvgColor
 import cn.enaium.thorvg.TvgPicture
-import cn.enaium.thorvg.TvgPixelBuffer
 import cn.enaium.thorvg.TvgPoint
-import cn.enaium.thorvg.TvgSaver
-import cn.enaium.thorvg.ThorVG
+import cn.enaium.thorvg.example.common.ExampleScene
+import cn.enaium.thorvg.example.common.runSdlExample
 import cn.enaium.thorvg.require
-import cn.enaium.thorvg.example.common.outputPath
-import cn.enaium.thorvg.example.common.readBytes
-import cn.enaium.thorvg.example.common.report
-import cn.enaium.thorvg.example.common.writePng
 
-/**
- * Official ThorVG animation demos:
- * - `Animation`: loads ThorVG's bundled Lottie test document, centers it and
- *   renders the middle frame
- * - `SaverGif`: exports the same animation as an animated GIF
- * - `GifAnimation`: reloads that GIF through a generic Animation controller
- */
+/** Official ThorVG Lottie animation demo, played in an SDL window. */
 object LottieExample {
 
-    private const val SIZE = 800
-    private const val LOTTIE = "thorvg/test/resources/test.lot"
+    fun scenes(): List<ExampleScene> = listOf(LottieScene())
 
-    fun run(outputDirectory: String) {
-        val framePath = outputPath(outputDirectory, "Animation.png")
-        val gifPath = outputPath(outputDirectory, "animation.gif")
-        val gifFramePath = outputPath(outputDirectory, "GifAnimation.png")
+    fun run() = runSdlExample("ThorVG Lottie", scenes())
+}
 
-        ThorVG.use {
-            val animation = TvgAnimation.lottie()
-            try {
-                val picture = animation.picture as TvgPicture
-                picture.origin = TvgPoint(0.5f, 0.5f)
-                picture.load(LOTTIE).require()
-                centerAndScale(picture, SIZE.toFloat())
+private class LottieScene : ExampleScene {
 
-                println("[Animation] total frames=${animation.totalFrame}, duration=${animation.duration}s")
-                animation.frame = animation.totalFrame / 2f
-                println("[Animation] current frame=${animation.frame}")
+    override val name: String = "Animation"
+    override val width: Int = 800
+    override val height: Int = 800
+    override val background: TvgColor = TvgColor(50, 50, 50)
+    override val animated: Boolean = true
 
-                TvgPixelBuffer(SIZE, SIZE).use { pixels ->
-                    TvgCanvas.sw().use { canvas ->
-                        canvas.setTarget(pixels).require()
-                        addBackground(canvas)
-                        canvas.add(picture).require()
-                        canvas.update().require()
-                        canvas.draw().require()
-                        canvas.sync().require()
-                    }
-                    writePng(framePath, pixels)
-                    report("Animation", framePath, SIZE, SIZE, pixels.readPixels())
-                }
+    private var animation: TvgAnimation? = null
+    private var picture: TvgPicture? = null
 
-                // Port of SaverGif: export the animation as a GIF.
-                TvgSaver.create().use { saver ->
-                    saver.saveAnimation(animation, gifPath, quality = 100, fps = 30).require()
-                    saver.sync().require()
-                }
-                val gifSize = readBytes(gifPath)?.size ?: 0
-                println("[SaverGif] wrote $gifPath (${gifSize} bytes)")
-                check(gifSize > 0) { "GIF saver produced no output" }
-            } finally {
-                animation.close()
-            }
-
-            // Port of GifAnimation: load the produced GIF as an animation.
-            val gifAnimation = TvgAnimation.create()
-            try {
-                val picture = gifAnimation.picture as TvgPicture
-                picture.origin = TvgPoint(0.5f, 0.5f)
-                picture.load(gifPath).require()
-                centerAndScale(picture, SIZE.toFloat())
-                gifAnimation.frame = gifAnimation.totalFrame / 2f
-                println("[GifAnimation] total frames=${gifAnimation.totalFrame}, duration=${gifAnimation.duration}s")
-
-                TvgPixelBuffer(SIZE, SIZE).use { pixels ->
-                    TvgCanvas.sw().use { canvas ->
-                        canvas.setTarget(pixels).require()
-                        addBackground(canvas)
-                        canvas.add(picture).require()
-                        canvas.update().require()
-                        canvas.draw().require()
-                        canvas.sync().require()
-                    }
-                    writePng(gifFramePath, pixels)
-                    report("GifAnimation", gifFramePath, SIZE, SIZE, pixels.readPixels())
-                }
-            } finally {
-                gifAnimation.close()
-            }
+    override fun prepare() {
+        if (animation != null) return
+        val loaded = TvgAnimation.lottie()
+        val drawing = loaded.picture as TvgPicture
+        drawing.origin = TvgPoint(0.5f, 0.5f)
+        drawing.load("thorvg/test/resources/test.lot").require()
+        val intrinsic = drawing.size
+        val scale = if (intrinsic.x > intrinsic.y) {
+            width / intrinsic.x
+        } else {
+            height / intrinsic.y
         }
+        drawing.scale(scale).require()
+        drawing.translate(width / 2f, height / 2f).require()
+        println("[Animation] total frames=${loaded.totalFrame}, duration=${loaded.duration}s")
+        animation = loaded
+        picture = drawing
     }
 
-    private fun addBackground(canvas: TvgCanvas) {
-        val background = cn.enaium.thorvg.TvgShape()
-        background.appendRect(0f, 0f, SIZE.toFloat(), SIZE.toFloat()).require()
-        background.fillColor = TvgColor(50, 50, 50)
-        canvas.add(background).require()
+    override fun build(canvas: TvgCanvas) {
+        canvas.add(picture!!).require()
     }
 
-    private fun centerAndScale(picture: TvgPicture, size: Float) {
-        val intrinsic = picture.size
-        val scale = if (intrinsic.x > intrinsic.y) size / intrinsic.x else size / intrinsic.y
-        picture.scale(scale).require()
-        picture.translate(size / 2f, size / 2f).require()
+    override fun update(elapsedMs: Long) {
+        val loaded = animation ?: return
+        val total = loaded.totalFrame
+        if (total <= 0f) return
+        val duration = loaded.duration.takeIf { it > 0f } ?: (total / 30f)
+        loaded.frame = (elapsedMs / 1000f / duration * total) % total
+    }
+
+    override fun close() {
+        animation?.close()
+        animation = null
+        picture = null
     }
 }

@@ -32,7 +32,9 @@ import cn.enaium.thorvg.TvgPicture
 import cn.enaium.thorvg.TvgPoint
 import cn.enaium.thorvg.TvgShape
 import cn.enaium.thorvg.require
-import cn.enaium.thorvg.example.common.renderExample
+import cn.enaium.thorvg.example.common.DrawingScene
+import cn.enaium.thorvg.example.common.ExampleScene
+import cn.enaium.thorvg.example.common.runSdlExample
 
 /**
  * Official ThorVG SVG demos, rendered to PNG:
@@ -55,17 +57,13 @@ object SvgExample {
         </svg>
     """.trimIndent()
 
-    fun run(outputDirectory: String) {
-        renderExample("PictureSvg", 1024, 1024, outputDirectory, background = TvgColor(50, 50, 50)) { canvas ->
-            pictureSvg(canvas)
-        }
-        renderExample("Svg", 1200, 1200, outputDirectory, background = TvgColor(150, 150, 150)) { canvas ->
-            svgGrid(canvas)
-        }
-        renderExample("Accessor", SIZE, SIZE, outputDirectory) { canvas ->
-            accessor(canvas)
-        }
-    }
+    fun scenes(): List<ExampleScene> = listOf(
+        DrawingScene("PictureSvg", 1024, 1024, background = TvgColor(50, 50, 50)) { pictureSvg(it) },
+        DrawingScene("Svg", 1200, 1200, background = TvgColor(150, 150, 150)) { svgGrid(it) },
+        DrawingScene("Accessor", SIZE, SIZE) { accessor(it) },
+    )
+
+    fun run() = runSdlExample("ThorVG SVG", scenes())
 
     /** Port of `src/PictureSvg.cpp` / `src/Picture.cpp` centering logic. */
     private fun pictureSvg(canvas: TvgCanvas) {

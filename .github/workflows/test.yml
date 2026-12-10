@@ -13,8 +13,8 @@ name: Test
 #                  JVM/linux native tests, JVM/linux examples, MinGW link check
 #   Android x64 -> androidNative klibs, Android AAR + android-jvm AAR, APK
 #   Windows x64 -> windows JNI artifact, mingwX64 test
-#   Linux x64   -> wasmJs klib + Emscripten module + npm staging, Kotlin/Wasm
-#                  example under Node
+#   Linux x64   -> wasmJs klib + Emscripten module + npm staging, every
+#                  example's Kotlin/Wasm executable under Node
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -68,7 +68,10 @@ jobs:
       - name: Run native tests (macosArm64)
         run: ./gradlew --no-daemon :thorvg-kmp:macosArm64Test
 
-      - name: Run all JVM examples
+      - name: Run all JVM examples (SDL dummy driver)
+        env:
+          SDL_VIDEO_DRIVER: dummy
+          SDL_AUDIO_DRIVER: dummy
         run: >
           ./gradlew --no-daemon
           :examples:thorvg_shapes:jvmRun
@@ -79,7 +82,10 @@ jobs:
           :examples:thorvg_text:jvmRun
           :examples:thorvg_lottie:jvmRun
 
-      - name: Run all macOS examples
+      - name: Run all macOS examples (SDL dummy driver)
+        env:
+          SDL_VIDEO_DRIVER: dummy
+          SDL_AUDIO_DRIVER: dummy
         run: >
           ./gradlew --no-daemon
           :examples:thorvg_shapes:runDebugExecutableMacosArm64
@@ -145,7 +151,10 @@ jobs:
       - name: Run native tests (linuxX64)
         run: ./gradlew --no-daemon :thorvg-kmp:linuxX64Test
 
-      - name: Run all JVM examples
+      - name: Run all JVM examples (SDL dummy driver)
+        env:
+          SDL_VIDEO_DRIVER: dummy
+          SDL_AUDIO_DRIVER: dummy
         run: >
           ./gradlew --no-daemon
           :examples:thorvg_shapes:jvmRun
@@ -156,7 +165,10 @@ jobs:
           :examples:thorvg_text:jvmRun
           :examples:thorvg_lottie:jvmRun
 
-      - name: Run all Linux examples
+      - name: Run all Linux examples (SDL dummy driver)
+        env:
+          SDL_VIDEO_DRIVER: dummy
+          SDL_AUDIO_DRIVER: dummy
         run: >
           ./gradlew --no-daemon
           :examples:thorvg_shapes:runDebugExecutableLinuxX64
@@ -313,8 +325,5 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Build the Emscripten module and npm package
-        run: ./gradlew --no-daemon :thorvg-kmp:assembleWasmNpm
-
-      - name: Run the Kotlin/Wasm example under Node
-        run: ./gradlew --no-daemon :examples:thorvg_wasm:runWasm
+      - name: Build the Emscripten module and run every wasm example
+        run: ./gradlew --no-daemon :thorvg-kmp:assembleWasmNpm :runAllWasmExamples

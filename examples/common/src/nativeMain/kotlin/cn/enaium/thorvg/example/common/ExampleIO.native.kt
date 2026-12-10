@@ -32,10 +32,6 @@ import platform.posix.fopen
 import platform.posix.fread
 import platform.posix.fseek
 import platform.posix.ftell
-import platform.posix.fwrite
-
-actual fun environmentVariable(name: String): String? =
-    platform.posix.getenv(name)?.toKString()
 
 actual fun readBytes(path: String): ByteArray? {
     val file = fopen(path, "rb") ?: return null
@@ -52,20 +48,6 @@ actual fun readBytes(path: String): ByteArray? {
             return ByteArray(size.toInt()) { buffer[it] }
         } finally {
             nativeHeap.free(buffer)
-        }
-    } finally {
-        fclose(file)
-    }
-}
-
-actual fun writeBytes(path: String, bytes: ByteArray) {
-    val file = fopen(path, "wb") ?: error("Unable to open $path for writing")
-    try {
-        if (bytes.isNotEmpty()) {
-            bytes.usePinned { pinned ->
-                val written = fwrite(pinned.addressOf(0), 1u, bytes.size.toULong(), file)
-                check(written == bytes.size.toULong()) { "short write to $path" }
-            }
         }
     } finally {
         fclose(file)

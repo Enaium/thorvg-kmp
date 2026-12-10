@@ -134,7 +134,10 @@ const bridge = {
     },
 
     writeVirtualFile(path, value) {
-        required().FS.writeFile(path, base64ToBytes(value));
+        const fs = required().FS;
+        const slash = path.lastIndexOf("/");
+        if (slash > 0) fs.mkdirTree(path.slice(0, slash));
+        fs.writeFile(path, base64ToBytes(value));
     },
 
     // The C callback is only invoked synchronously by tvg_accessor_set, so a

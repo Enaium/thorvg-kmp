@@ -22,53 +22,8 @@
 
 package cn.enaium.thorvg.example.common
 
-import cn.enaium.thorvg.TvgPixelBuffer
-
-/** Reads a file, or returns null when it does not exist. */
+/** Reads a file relative to the repository root or the wasm virtual FS. */
 expect fun readBytes(path: String): ByteArray?
-
-/** Reads an environment variable, or null when it is unset. */
-expect fun environmentVariable(name: String): String?
-
-/** Writes a file, replacing any existing content. */
-expect fun writeBytes(path: String, bytes: ByteArray)
-
-/** Writes the ARGB buffer as an RGBA PNG. */
-fun writePng(path: String, buffer: TvgPixelBuffer) {
-    writeBytes(path, Png.encode(buffer.width, buffer.height, buffer.readPixels()))
-}
-
-/** Writes the ARGB array as an RGBA PNG. */
-fun writePng(path: String, width: Int, height: Int, pixels: IntArray) {
-    writeBytes(path, Png.encode(width, height, pixels))
-}
-
-/** Returns the first existing path from [candidates]. */
-fun firstExisting(candidates: List<String>): String? = candidates.firstOrNull { readBytes(it) != null }
 
 /** Repository-relative location of the fonts shipped as ThorVG test assets. */
 fun bundledFontPath(name: String): String = "thorvg/test/resources/$name"
-
-/** Prints the output path and a cheap pixel checksum. */
-fun report(name: String, path: String, width: Int, height: Int, pixels: IntArray) {
-    var hash = 17L
-    var index = 0
-    while (index < pixels.size) {
-        hash = hash * 31 + pixels[index]
-        index += maxOf(1, pixels.size / 97)
-    }
-    println("[$name] wrote $path (${width}x$height, checksum=${hash.toULong().toString(16)})")
-}
-
-/**
- * The first CLI argument as an output directory, then THORVG_EXAMPLE_OUTPUT
- * (set by the Gradle run tasks), then the current directory.
- */
-fun outputDirectory(args: Array<String>): String =
-    args.firstOrNull()?.takeIf { it.isNotBlank() }
-        ?: environmentVariable("THORVG_EXAMPLE_OUTPUT")?.takeIf { it.isNotBlank() }
-        ?: "."
-
-/** Joins [directory] and [fileName] with a forward slash (accepted on every target). */
-fun outputPath(directory: String, fileName: String): String =
-    if (directory == "." || directory.isEmpty()) fileName else "$directory/$fileName"

@@ -683,8 +683,18 @@ internal actual object TvgBridge {
     actual fun gradientSetColorStops(gradient: Long, stops: FloatArray): Int {
         val count = stops.size / 5
         if (count == 0) return 1
-        val pointer = writeFloats(stops)
+        // Tvg_Color_Stop is { float offset; uint8_t r, g, b, a; } (8 bytes),
+        // not five floats. Build the packed struct array the C API expects.
+        val pointer = allocBytes(count * 8)
         try {
+            for (index in 0 until count) {
+                val base = pointer + index * 8.0
+                setFloat(base, 0, stops[index * 5])
+                jsSetU8(base + 4, stops[index * 5 + 1].toInt() and 0xFF)
+                jsSetU8(base + 5, stops[index * 5 + 2].toInt() and 0xFF)
+                jsSetU8(base + 6, stops[index * 5 + 3].toInt() and 0xFF)
+                jsSetU8(base + 7, stops[index * 5 + 4].toInt() and 0xFF)
+            }
             return c3("tvg_gradient_set_color_stops", gradient.w(), pointer, count.toDouble()).toInt()
         } finally {
             jsFree(pointer)
@@ -698,7 +708,16 @@ internal actual object TvgBridge {
             val stops = readPointer(out).toDouble()
             val count = getInt(out, 1)
             if (stops == 0.0 || count == 0) return FloatArray(0)
-            return readFloats(stops, count * 5)
+            return FloatArray(count * 5) { index ->
+                val base = stops + (index / 5) * 8.0
+                when (index % 5) {
+                    0 -> getFloat(base, 0)
+                    1 -> jsGetU8(base + 4).toFloat()
+                    2 -> jsGetU8(base + 5).toFloat()
+                    3 -> jsGetU8(base + 6).toFloat()
+                    else -> jsGetU8(base + 7).toFloat()
+                }
+            }
         } finally {
             jsFree(out)
         }

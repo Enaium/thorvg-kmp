@@ -32,7 +32,9 @@ import cn.enaium.thorvg.TvgGradient
 import cn.enaium.thorvg.TvgPoint
 import cn.enaium.thorvg.TvgShape
 import cn.enaium.thorvg.require
-import cn.enaium.thorvg.example.common.renderExample
+import cn.enaium.thorvg.example.common.DrawingScene
+import cn.enaium.thorvg.example.common.ExampleScene
+import cn.enaium.thorvg.example.common.runSdlExample
 
 /**
  * Official ThorVG gradient demos, rendered to PNG:
@@ -44,20 +46,17 @@ object GradientsExample {
 
     private const val SIZE = 800
 
-    fun run(outputDirectory: String) {
-        renderExample("LinearGradient", SIZE, SIZE, outputDirectory) { canvas ->
-            linear(canvas)
-        }
-        renderExample("RadialGradient", SIZE, SIZE, outputDirectory) { canvas ->
-            radial(canvas)
-        }
-        renderExample("ConicGradient", SIZE, SIZE, outputDirectory) { canvas ->
-            conic(canvas)
-        }
-    }
+    fun scenes(): List<ExampleScene> = listOf(
+        DrawingScene("LinearGradient", SIZE, SIZE) { linear(it) },
+        DrawingScene("RadialGradient", SIZE, SIZE) { radial(it) },
+        DrawingScene("ConicGradient", SIZE, SIZE) { conic(it) },
+    )
+
+    fun run() = runSdlExample("ThorVG Gradients", scenes())
 
     /** Port of `src/LinearGradient.cpp`. */
     private fun linear(canvas: TvgCanvas) {
+        checkColorStopRoundtrip()
         TvgShape().apply {
             appendRect(0f, 0f, 400f, 400f).require()
             gradient = TvgGradient.Linear(0f, 0f, 400f, 400f).apply {
@@ -92,6 +91,24 @@ object GradientsExample {
                 )
             }
             canvas.add(this).require()
+        }
+    }
+
+    /**
+     * The C API stores stops as { float offset; uint8_t r,g,b,a; } structs.
+     * Reading the values back after setting them catches ABI packing bugs in
+     * each backend (notably the wasm bridge).
+     */
+    private fun checkColorStopRoundtrip() {
+        val expected = listOf(
+            TvgColorStop(0f, TvgColor(1, 2, 3, 4)),
+            TvgColorStop(1f, TvgColor(250, 240, 230, 220)),
+        )
+        TvgGradient.Linear(0f, 0f, 1f, 1f).use { gradient ->
+            gradient.colorStops = expected
+            check(gradient.colorStops == expected) {
+                "gradient color stops roundtrip failed: ${gradient.colorStops}"
+            }
         }
     }
 

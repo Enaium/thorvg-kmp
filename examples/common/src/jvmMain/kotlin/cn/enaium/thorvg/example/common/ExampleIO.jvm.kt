@@ -24,15 +24,7 @@ package cn.enaium.thorvg.example.common
 
 import java.io.File
 
-actual fun environmentVariable(name: String): String? = System.getenv(name)
-
 actual fun readBytes(path: String): ByteArray? {
     val file = File(path)
     return if (file.isFile) file.readBytes() else null
-}
-
-actual fun writeBytes(path: String, bytes: ByteArray) {
-    val file = File(path)
-    file.parentFile?.mkdirs()
-    file.writeBytes(bytes)
 }

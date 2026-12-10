@@ -34,7 +34,9 @@ import cn.enaium.thorvg.ThorVG
 import cn.enaium.thorvg.require
 import cn.enaium.thorvg.example.common.bundledFontPath
 import cn.enaium.thorvg.example.common.readBytes
-import cn.enaium.thorvg.example.common.renderExample
+import cn.enaium.thorvg.example.common.DrawingScene
+import cn.enaium.thorvg.example.common.ExampleScene
+import cn.enaium.thorvg.example.common.runSdlExample
 
 /**
  * Official ThorVG text demos, rendered to PNG:
@@ -47,27 +49,34 @@ object TextExample {
     private const val SIZE = 800
     private const val FONT = "PublicSans"
 
-    fun run(outputDirectory: String) {
-        val fontBytes = readBytes(bundledFontPath("PublicSans-Regular.ttf"))
-        if (fontBytes == null) {
-            println("[Text] ${bundledFontPath("PublicSans-Regular.ttf")} not found; run from the repository root")
-            return
-        }
+    private var fontLoaded = false
 
-        // ThorVG unloads registered fonts when Initializer::term() drops the
-        // last engine reference, so keep one init alive around all demos.
-        ThorVG.use {
-            ThorVG.loadFontData(FONT, fontBytes, mimeType = "ttf", copy = true).require()
-            renderExample("TextTtf", SIZE, SIZE, outputDirectory, background = TvgColor(75, 75, 75)) { canvas ->
-                textTtf(canvas)
-            }
-            renderExample("TextMetrics", SIZE, SIZE, outputDirectory, background = TvgColor.BLACK) { canvas ->
-                textMetrics(canvas)
-            }
-            renderExample("TextLineWrap", SIZE, SIZE, outputDirectory, background = TvgColor.BLACK) { canvas ->
-                textLineWrap(canvas)
-            }
-        }
+    fun scenes(): List<ExampleScene> = listOf(
+        DrawingScene(
+            "TextTtf", SIZE, SIZE,
+            background = TvgColor(75, 75, 75),
+            prepareBlock = { ensureFont() },
+        ) { textTtf(it) },
+        DrawingScene(
+            "TextMetrics", SIZE, SIZE,
+            background = TvgColor.BLACK,
+            prepareBlock = { ensureFont() },
+        ) { textMetrics(it) },
+        DrawingScene(
+            "TextLineWrap", SIZE, SIZE,
+            background = TvgColor.BLACK,
+            prepareBlock = { ensureFont() },
+        ) { textLineWrap(it) },
+    )
+
+    fun run() = runSdlExample("ThorVG Text", scenes())
+
+    private fun ensureFont() {
+        if (fontLoaded) return
+        val path = bundledFontPath("PublicSans-Regular.ttf")
+        val fontBytes = readBytes(path) ?: error("missing font $path (run from the repository root)")
+        ThorVG.loadFontData(FONT, fontBytes, mimeType = "ttf", copy = true).require()
+        fontLoaded = true
     }
 
     /** Port of `src/TextTtf.cpp` using the bundled Public Sans font. */

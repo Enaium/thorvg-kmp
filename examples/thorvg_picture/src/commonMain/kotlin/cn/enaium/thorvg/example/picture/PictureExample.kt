@@ -36,8 +36,10 @@ import cn.enaium.thorvg.TvgPicture
 import cn.enaium.thorvg.TvgPoint
 import cn.enaium.thorvg.TvgShape
 import cn.enaium.thorvg.require
+import cn.enaium.thorvg.example.common.DrawingScene
+import cn.enaium.thorvg.example.common.ExampleScene
 import cn.enaium.thorvg.example.common.readBytes
-import cn.enaium.thorvg.example.common.renderExample
+import cn.enaium.thorvg.example.common.runSdlExample
 import cn.enaium.thorvg.TvgColorspace
 
 /**
@@ -55,23 +57,15 @@ object PictureExample {
     private const val WEBP = "thorvg/test/resources/test.webp"
     private const val RAW = "thorvg/test/resources/rawimage_200x300.raw"
 
-    fun run(outputDirectory: String) {
-        renderExample("PicturePng", SIZE, SIZE, outputDirectory, background = TvgColor.WHITE) { canvas ->
-            pictureGrid(canvas, PNG, "png")
-        }
-        renderExample("PictureJpg", SIZE, SIZE, outputDirectory, background = TvgColor.WHITE) { canvas ->
-            pictureGrid(canvas, JPG, "jpg")
-        }
-        renderExample("PictureWebp", SIZE, SIZE, outputDirectory, background = TvgColor.WHITE) { canvas ->
-            pictureGrid(canvas, WEBP, "webp")
-        }
-        renderExample("PictureRaw", SIZE, SIZE, outputDirectory, background = TvgColor.WHITE) { canvas ->
-            raw(canvas)
-        }
-        renderExample("DataLoad", SIZE, SIZE, outputDirectory, background = TvgColor.WHITE) { canvas ->
-            dataLoad(canvas)
-        }
-    }
+    fun scenes(): List<ExampleScene> = listOf(
+        DrawingScene("PicturePng", SIZE, SIZE, background = TvgColor.WHITE) { pictureGrid(it, PNG, "png") },
+        DrawingScene("PictureJpg", SIZE, SIZE, background = TvgColor.WHITE) { pictureGrid(it, JPG, "jpg") },
+        DrawingScene("PictureWebp", SIZE, SIZE, background = TvgColor.WHITE) { pictureGrid(it, WEBP, "webp") },
+        DrawingScene("PictureRaw", SIZE, SIZE, background = TvgColor.WHITE) { raw(it) },
+        DrawingScene("DataLoad", SIZE, SIZE, background = TvgColor.WHITE) { dataLoad(it) },
+    )
+
+    fun run() = runSdlExample("ThorVG Picture", scenes())
 
     /** Port of `src/PicturePng.cpp` / `PictureJpg.cpp` / `PictureWebp.cpp`. */
     private fun pictureGrid(canvas: TvgCanvas, path: String, mimeType: String) {

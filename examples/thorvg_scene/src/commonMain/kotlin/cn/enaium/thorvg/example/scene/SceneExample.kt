@@ -38,7 +38,9 @@ import cn.enaium.thorvg.TvgPoint
 import cn.enaium.thorvg.TvgScene
 import cn.enaium.thorvg.TvgShape
 import cn.enaium.thorvg.require
-import cn.enaium.thorvg.example.common.renderExample
+import cn.enaium.thorvg.example.common.DrawingScene
+import cn.enaium.thorvg.example.common.ExampleScene
+import cn.enaium.thorvg.example.common.runSdlExample
 
 /**
  * Official ThorVG scene demos, rendered to PNG:
@@ -52,23 +54,15 @@ object SceneExample {
 
     private const val SIZE = 800
 
-    fun run(outputDirectory: String) {
-        renderExample("Scene", SIZE, SIZE, outputDirectory) { canvas ->
-            scene(canvas)
-        }
-        renderExample("SceneBlending", SIZE, SIZE, outputDirectory) { canvas ->
-            sceneBlending(canvas)
-        }
-        renderExample("SceneEffects", 1200, 800, outputDirectory, background = TvgColor.WHITE) { canvas ->
-            sceneEffects(canvas)
-        }
-        renderExample("Masking", 1200, 1100, outputDirectory) { canvas ->
-            masking(canvas)
-        }
-        renderExample("Clipping", SIZE, SIZE, outputDirectory, background = TvgColor.WHITE) { canvas ->
-            clipping(canvas)
-        }
-    }
+    fun scenes(): List<ExampleScene> = listOf(
+        DrawingScene("Scene", SIZE, SIZE) { scene(it) },
+        DrawingScene("SceneBlending", SIZE, SIZE) { sceneBlending(it) },
+        DrawingScene("SceneEffects", 1200, 800, background = TvgColor.WHITE) { sceneEffects(it) },
+        DrawingScene("Masking", 1200, 1100) { masking(it) },
+        DrawingScene("Clipping", SIZE, SIZE, background = TvgColor.WHITE) { clipping(it) },
+    )
+
+    fun run() = runSdlExample("ThorVG Scene", scenes())
 
     /** Port of `src/Scene.cpp`. */
     private fun scene(canvas: TvgCanvas) {

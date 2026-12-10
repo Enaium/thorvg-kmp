@@ -35,6 +35,8 @@ GL and WebGPU canvases are not compiled in.
 - `jni/android-jvm` — AAR with the four Android ABI JNI libraries.
 - `thorvg/` — pinned ThorVG git submodule; every native artifact is built from it with Meson.
 - `wasm/` — Emscripten JS glue and npm package README; built by `assembleWasmNpm`.
+- `examples/common` — ThorVG scene interface, SDL window/texture host and platform loops.
+- `examples/wasm` — shared wasm runtime: module bootstrap, asset preloading, browser/Node hosts.
 
 ## Usage
 
@@ -120,10 +122,17 @@ is deliberately simple and portable rather than zero-copy.
 ## Examples
 
 The `examples/` modules are Kotlin ports of the official
-[thorvg.example](https://github.com/thorvg/thorvg.example) demos. Since Kotlin Multiplatform has no
-window toolkit, each demo renders the same content into a software canvas and writes a PNG (or GIF)
-under `build/thorvg-examples/`. The source comments name the upstream `src/*.cpp` file each port is
-based on.
+[thorvg.example](https://github.com/thorvg/thorvg.example) demos. Each demo renders with ThorVG into
+an ARGB buffer and presents it through an **SDL3** window/renderer/texture provided by
+[`cn.enaium.sdl:sdl-kmp`](https://github.com/Enaium/sdl-kmp). Left/right switches between the demos
+of a module; Escape quits. The source comments name the upstream `src/*.cpp` file each port is based
+on.
+
+Every cross-platform example also builds as a standalone Kotlin/Wasm executable. The shared wasm
+runtime stages the Emscripten SDL3/ThorVG modules, the ThorVG test assets and the Node/browser hosts
+under `build/wasm-runtime`; there is no separate wasm example module. The examples use
+`cn.enaium.sdl:sdl-kmp:1.0.15-fixed.3.4.22` from Maven Central on JVM/native and
+`@enaium/sdl-kmp` from npm on wasm.
 
 | Module | Official demos |
 | --- | --- |
@@ -133,15 +142,15 @@ based on.
 | `thorvg_svg` | `PictureSvg`, `Svg`, `Accessor` |
 | `thorvg_picture` | `PicturePng`, `PictureJpg`, `PictureWebp`, `PictureRaw`, `DataLoad` |
 | `thorvg_text` | `TextTtf`, `TextMetrics`, `TextLineWrap` |
-| `thorvg_lottie` | `Animation`, `SaverGif`, `GifAnimation` |
-| `thorvg_wasm` | Kotlin/Wasm runner: Shapes + SVG from memory + Accessor + Lottie GIF saver |
+| `thorvg_lottie` | `Animation` (live playback) |
 | `thorvg_android` | Android app rendering the `Shapes` demo into a Bitmap |
 
-Examples use the assets bundled in the ThorVG submodule (`thorvg/test/resources/...`), so run them
-from the repository root. JVM and Kotlin/Native produce identical pixel checksums.
+Examples use the assets bundled in the ThorVG submodule (`thorvg/test/resources/...`), so JVM/native
+runs must start at the repository root (the Gradle run tasks do). Wasm preloads the same paths into
+ThorVG's Emscripten filesystem.
 
 ```bash
-# JVM
+# JVM: opens an SDL window
 ./gradlew :examples:thorvg_shapes:jvmRun
 # Kotlin/Native (macOS ARM)
 ./gradlew :examples:thorvg_shapes:runDebugExecutableMacosArm64
@@ -149,9 +158,37 @@ from the repository root. JVM and Kotlin/Native produce identical pixel checksum
 ./gradlew :examples:thorvg_shapes:runDebugExecutableLinuxX64
 # Android
 ./gradlew :examples:thorvg_android:assembleDebug
-# Kotlin/Wasm (requires Emscripten SDK; preloads the wasm module in Node)
-./gradlew :examples:thorvg_wasm:runWasm
+
+# Headless CI / no display: render every scene once and exit
+SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy \
+  ./gradlew :examples:thorvg_shapes:jvmRun
 ```
+
+### Kotlin/Wasm examples
+
+Every example has a `runWasm` task that compiles it and runs it headlessly under Node with SDL's
+dummy video driver:
+
+```bash
+./gradlew :examples:thorvg_shapes:runWasm
+./gradlew :examples:thorvg_lottie:runWasm
+# or every example in one build
+./gradlew :runAllWasmExamples
+```
+
+For a browser build, stage the example into the shared runtime and serve it. The staged runtime
+contains `@enaium/sdl-kmp` and the locally built `@enaium/thorvg-kmp` npm package:
+
+```bash
+./gradlew :examples:thorvg_shapes:stageWasmApp   # or :stageWasmExamples
+python3 -m http.server 8080 -d build/wasm-runtime
+# open http://localhost:8080/?app=thorvg_shapes
+```
+
+The browser host initializes both Emscripten modules, preloads the ThorVG test assets and imports
+`apps/<example>/thorvg-kmp-examples-<example>.mjs`. The Node runner is
+`build/wasm-runtime/runner.mjs`. Both hosts use the same `examples/wasm` sources; the Kotlin/Wasm
+entry points call the shared SDL host in `examples/common`.
 
 ## Building from source
 
@@ -164,7 +201,7 @@ Requirements:
   (Linux arm64), `x86_64-w64-mingw32-gcc/g++` (MinGW), Android NDK 27 (Android ABI builds).
 - A checked-out submodule: `git submodule update --init --recursive`.
 - Emscripten SDK for the wasmJs/npm output (`$EMSDK`, `~/emsdk`, or
-  `-Pwasm.emsdk=<path>`), plus Node 20+ for the wasm example.
+  `-Pwasm.emsdk=<path>`), plus Node 20+ and npm for the wasm examples.
 
 Kotlin/Native's Android targets link against its own bundled NDK toolchain rather than the SDK NDK.
 `ensureKonanAndroidToolchain` downloads it on first use (~450 MB); the SDK NDK is only used for the
