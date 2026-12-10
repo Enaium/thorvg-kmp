@@ -400,6 +400,248 @@ listOf(
 ).forEach { registerThorvgBuild(it) }
 
 // ---------------------------------------------------------------------------
+// WebAssembly (Emscripten)
+// ---------------------------------------------------------------------------
+
+fun emsdkPath(): String {
+    System.getenv("EMSDK")?.takeIf { it.isNotBlank() }?.let { return it }
+    providers.gradleProperty("wasm.emsdk").orNull?.takeIf { it.isNotBlank() }?.let { return it }
+    val home = System.getProperty("user.home")
+    return listOf(File(home, "emsdk"), File(home, "sdk/emsdk"))
+        .firstOrNull { it.isDirectory }?.absolutePath ?: ""
+}
+
+val wasmEmsdk = emsdkPath()
+val wasmEmcc = File(wasmEmsdk, "upstream/emscripten/emcc")
+val wasmEmpp = File(wasmEmsdk, "upstream/emscripten/em++")
+val wasmEmar = File(wasmEmsdk, "upstream/emscripten/emar")
+val wasmEmstrip = File(wasmEmsdk, "upstream/emscripten/emstrip")
+val wasmAvailable = wasmEmcc.isFile && wasmEmpp.isFile
+
+fun wasmEnvironment(): Map<String, String> {
+    val pythonBin = File(wasmEmsdk, "python").listFiles()
+        ?.firstOrNull { it.isDirectory }
+        ?.resolve("bin")
+        ?.absolutePath
+    return if (pythonBin != null) {
+        mapOf("PATH" to "$pythonBin:${System.getenv("PATH")}")
+    } else {
+        emptyMap()
+    }
+}
+
+val wasmMesonOptions = thorvgMesonOptions.map { option ->
+    when {
+        option.startsWith("-Dthreads") -> "-Dthreads=false"
+        option.startsWith("-Dsimd") -> "-Dsimd=false"
+        else -> option
+    }
+}
+
+val wasmOutputDir = layout.buildDirectory.dir("native/wasm32").get().asFile
+val wasmMesonDir = layout.buildDirectory.dir("meson-wasm32").get().asFile
+val wasmArchive = File(wasmOutputDir, "libthorvg-1.a")
+
+val wasmCrossFile = """
+    [binaries]
+    c = '${wasmEmcc.absolutePath}'
+    cpp = '${wasmEmpp.absolutePath}'
+    ar = '${wasmEmar.absolutePath}'
+    strip = '${wasmEmstrip.absolutePath}'
+    exe_wrapper = 'node'
+
+    [properties]
+    needs_exe_wrapper = true
+
+    [host_machine]
+    system = 'emscripten'
+    cpu_family = 'wasm32'
+    cpu = 'wasm32'
+    endian = 'little'
+""".trimIndent()
+
+val configureThorvgWasm = tasks.register<Exec>("configureThorvgWasm") {
+    group = "wasm"
+    description = "Configures ThorVG for WebAssembly with Emscripten."
+    onlyIf { wasmAvailable }
+    workingDir = layout.projectDirectory.asFile
+    environment(wasmEnvironment())
+    doFirst {
+        wasmOutputDir.mkdirs()
+        wasmMesonDir.mkdirs()
+        val cross = File(wasmMesonDir, "cross.ini").apply { writeText(wasmCrossFile + "\n") }
+        val alreadyConfigured = File(wasmMesonDir, "build.ninja").isFile
+        val args = mutableListOf(mesonExecutable, "setup")
+        if (alreadyConfigured) args += "--reconfigure"
+        args += listOf(
+            wasmMesonDir.absolutePath,
+            thorvgDir.absolutePath,
+            "--buildtype=release",
+            "--cross-file=${cross.absolutePath}",
+        )
+        args += wasmMesonOptions
+        commandLine(args)
+    }
+}
+
+val buildThorvgWasm = tasks.register<Exec>("buildThorvgWasm") {
+    group = "wasm"
+    description = "Builds the ThorVG WebAssembly static library."
+    onlyIf { wasmAvailable }
+    dependsOn(configureThorvgWasm)
+    workingDir = wasmMesonDir
+    environment(wasmEnvironment())
+    commandLine(ninjaExecutable, "-C", wasmMesonDir.absolutePath)
+    inputs.dir(thorvgDir)
+    inputs.property("mesonOptions", wasmMesonOptions)
+    outputs.upToDateWhen { false }
+    outputs.file(wasmArchive)
+    doLast {
+        val built = File(wasmMesonDir, "src/libthorvg-1.a")
+        if (!built.isFile) throw GradleException("ThorVG wasm archive not found: $built")
+        built.copyTo(wasmArchive, overwrite = true)
+    }
+}
+
+val wasmExportsFile = layout.buildDirectory.file("wasm/exports.txt").get().asFile
+
+val generateWasmExports = tasks.register("generateWasmExports") {
+    group = "wasm"
+    description = "Generates the Emscripten export list from the ThorVG C API header."
+    inputs.file(rootProject.file("thorvg/src/bindings/capi/thorvg_capi.h"))
+    outputs.file(wasmExportsFile)
+    doLast {
+        val header = rootProject.file("thorvg/src/bindings/capi/thorvg_capi.h").readText()
+        val declaration = Regex(
+            "TVG_API\\s+(?:TVG_DEPRECATED\\s+)?(?:const\\s+)?[A-Za-z_][A-Za-z0-9_]*\\s*\\*?\\s*(tvg_[a-z0-9_]+)\\s*\\(",
+        )
+        val names = declaration.findAll(header)
+            .map { it.groupValues[1] }
+            .distinct()
+            .sorted()
+        wasmExportsFile.parentFile.mkdirs()
+        wasmExportsFile.writeText(
+            (names.map { "_$it" } + listOf("_malloc", "_free")).joinToString("\n") + "\n",
+        )
+    }
+}
+
+val wasmDir = layout.buildDirectory.dir("wasm").get().asFile
+
+val linkWasmModule = tasks.register<Exec>("linkWasmModule") {
+    group = "wasm"
+    description = "Links the Emscripten ThorVG module and JS wrapper."
+    onlyIf { wasmAvailable }
+    dependsOn(buildThorvgWasm, generateWasmExports)
+    workingDir = wasmDir
+    environment(wasmEnvironment())
+    doFirst {
+        wasmDir.mkdirs()
+        commandLine(
+            wasmEmpp.absolutePath,
+            "-O3",
+            "--no-entry",
+            wasmArchive.absolutePath,
+            "-o", File(wasmDir, "thorvg_wasm.js").absolutePath,
+            "-sMODULARIZE=1",
+            "-sEXPORT_ES6=1",
+            "-sEXPORT_NAME=ThorVGModule",
+            "-sALLOW_MEMORY_GROWTH=1",
+            "-sALLOW_TABLE_GROWTH=1",
+            "-sINITIAL_MEMORY=67108864",
+            "-sENVIRONMENT=web,worker,node",
+            "-sFILESYSTEM=1",
+            "-sNO_EXIT_RUNTIME=1",
+            "-sEXPORTED_FUNCTIONS=@${wasmExportsFile.absolutePath}",
+            "-sEXPORTED_RUNTIME_METHODS=ccall,cwrap,UTF8ToString,stringToUTF8,lengthBytesUTF8,HEAPU8,HEAP32,HEAPU32,HEAPF32,HEAPF64,HEAP8,HEAP16,HEAPU16,addFunction,removeFunction,FS",
+        )
+    }
+    inputs.file(wasmArchive)
+    inputs.file(wasmExportsFile)
+    outputs.file(File(wasmDir, "thorvg_wasm.js"))
+    outputs.file(File(wasmDir, "thorvg_wasm.wasm"))
+}
+
+// ---------------------------------------------------------------------------
+// WebAssembly npm package
+// ---------------------------------------------------------------------------
+
+val wasmNpmDir = layout.buildDirectory.dir("npm").get().asFile
+val npmPackageVersion: String by lazy { rootProject.version.toString() }
+
+tasks.register("assembleWasmNpm") {
+    group = "wasm"
+    description = "Stages the @enaium/thorvg-kmp npm package in build/npm."
+    dependsOn(linkWasmModule)
+    inputs.property("npmPackageVersion", npmPackageVersion)
+    inputs.file(rootProject.file("wasm/thorvg_kmp_glue.js"))
+    inputs.file(rootProject.file("wasm/README.md"))
+    inputs.file(File(wasmDir, "thorvg_wasm.js"))
+    inputs.file(File(wasmDir, "thorvg_wasm.wasm"))
+    outputs.dir(wasmNpmDir)
+    doLast {
+        wasmNpmDir.deleteRecursively()
+        wasmNpmDir.mkdirs()
+        rootProject.file("wasm/thorvg_kmp_glue.js").copyTo(wasmNpmDir.resolve("thorvg_kmp_glue.js"), overwrite = true)
+        rootProject.file("wasm/README.md").copyTo(wasmNpmDir.resolve("README.md"), overwrite = true)
+        File(wasmDir, "thorvg_wasm.js").copyTo(wasmNpmDir.resolve("thorvg_wasm.js"), overwrite = true)
+        File(wasmDir, "thorvg_wasm.wasm").copyTo(wasmNpmDir.resolve("thorvg_wasm.wasm"), overwrite = true)
+        wasmNpmDir.resolve("package.json").writeText(
+            """
+            {
+              "name": "@enaium/thorvg-kmp",
+              "version": "$npmPackageVersion",
+              "description": "ThorVG WebAssembly module and JavaScript glue for the thorvg-kmp wasmJs target",
+              "license": "MIT",
+              "type": "module",
+              "publishConfig": { "access": "public" },
+              "exports": {
+                ".": "./thorvg_kmp_glue.js",
+                "./thorvg_wasm.js": "./thorvg_wasm.js",
+                "./thorvg_wasm.wasm": "./thorvg_wasm.wasm",
+                "./package.json": "./package.json"
+              },
+              "files": ["README.md", "thorvg_kmp_glue.js", "thorvg_wasm.js", "thorvg_wasm.wasm"],
+              "homepage": "https://github.com/Enaium/thorvg-kmp",
+              "repository": {
+                "type": "git",
+                "url": "git+https://github.com/Enaium/thorvg-kmp.git"
+              }
+            }
+            """.trimIndent() + "\n",
+        )
+    }
+}
+
+tasks.register<Exec>("publishWasmNpm") {
+    group = "publishing"
+    description = "Publishes @enaium/thorvg-kmp to npm (token: npm.publish.key)."
+    dependsOn("assembleWasmNpm")
+    workingDir = wasmNpmDir
+    val npmKey = providers.gradleProperty("npm.publish.key")
+    val dryRun = providers.gradleProperty("npm.publish.dry-run").map { it.toBoolean() }.getOrElse(false)
+    doFirst {
+        val key = npmKey.orNull?.takeIf { it.isNotBlank() }
+            ?: throw GradleException(
+                "npm.publish.key is not set: add it to ~/.gradle/gradle.properties " +
+                    "or pass -Pnpm.publish.key=<token>",
+            )
+        environment("NODE_AUTH_TOKEN", key)
+        wasmNpmDir.resolve(".npmrc").writeText("//registry.npmjs.org/:_authToken=\${NODE_AUTH_TOKEN}\n")
+    }
+    commandLine(
+        listOf("npm", "publish", "--access", "public", "--tag", "latest") +
+            if (dryRun) listOf("--dry-run") else emptyList(),
+    )
+}
+
+// Kotlin/Wasm tests cannot synchronously initialize the Emscripten module;
+// examples/thorvg_wasm is the runtime integration check.
+tasks.matching { it.name == "wasmJsTest" }.configureEach {
+    enabled = false
+}
+
+// ---------------------------------------------------------------------------
 // Kotlin Multiplatform
 // ---------------------------------------------------------------------------
 
@@ -436,6 +678,8 @@ kotlin {
     androidNativeArm32()
     androidNativeX64()
     androidNativeX86()
+
+    wasmJs()
 
     targets.withType<KotlinNativeTarget> {
         val targetName = name

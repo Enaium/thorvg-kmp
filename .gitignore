@@ -9,3 +9,5 @@ local.properties
 out/
 hs_err_pid*.log
 replay_pid*.log
+node_modules/
+*.tgz

@@ -15,6 +15,7 @@ cn.enaium.thorvg:thorvg-kmp:1.0.0-fixed.1.1.4
 | JVM | macOS arm64 / x86_64, Linux x86_64 / aarch64, Windows x86_64 | JNI (`libthorvg_jni`) packaged per OS/arch |
 | Android | x86, x86_64, armeabi-v7a, arm64-v8a | JNI `libthorvg_jni.so` in `thorvg-kmp-android-jvm` |
 | Kotlin/Native | `macosArm64`, `macosX64`, `linuxX64`, `linuxArm64`, `mingwX64`, `androidNativeArm64`, `androidNativeArm32`, `androidNativeX64`, `androidNativeX86` | ThorVG static archive embedded in each klib |
+| Kotlin/Wasm | `wasmJs` (browser and Node) | Emscripten module (`@enaium/thorvg-kmp` npm package) + JS glue |
 
 The build enables the CPU engine, the SVG/PNG/JPG/WebP/GIF/Lottie/TTF/OTF loaders and the GIF saver.
 GL and WebGPU canvases are not compiled in.
@@ -25,11 +26,15 @@ GL and WebGPU canvases are not compiled in.
   - `src/nativeMain` calls the cinterop bindings directly.
   - `src/jvmMain` calls the JNI bridge; the same sources are compiled for Android.
   - `src/nativeInterop/cinterop/thorvg.def` embeds the per-target static archive into the klib.
+  - `src/wasmJsMain` drives the Emscripten module through `@JsFun` and the
+    `thorvg_kmp_glue.js` dispatcher. Kotlin/Wasm has no cinterop, so the ThorVG
+    module ships as the `@enaium/thorvg-kmp` npm package.
 - `jni/thorvg_jni.cpp` — 1:1 JNI projection of the ThorVG C API.
 - `jni/jvm/<classifier>` — small Java projects that bundle the matching JNI shared library as a
   classpath resource; `NativeLoader` extracts it at runtime.
 - `jni/android-jvm` — AAR with the four Android ABI JNI libraries.
 - `thorvg/` — pinned ThorVG git submodule; every native artifact is built from it with Meson.
+- `wasm/` — Emscripten JS glue and npm package README; built by `assembleWasmNpm`.
 
 ## Usage
 
@@ -62,6 +67,43 @@ fun render(): IntArray = ThorVG.use(threads = 2) {
 Every fallible C call is surfaced as `TvgResult`; `require(...)` turns a failure into `TvgException`.
 Getters throw `TvgException` when the underlying value is not available.
 
+### Kotlin/Wasm
+
+`wasmJs` uses a separate, single-threaded Emscripten module shipped on npm:
+
+```bash
+npm install @enaium/thorvg-kmp
+```
+
+Initialize it once, before the Kotlin application starts (the Kotlin app must
+not run on import before this promise resolves):
+
+```kotlin
+// Kotlin
+import cn.enaium.thorvg.*
+
+fun main() {
+    ThorVG.use(threads = 0) {
+        TvgPixelBuffer(256, 256).use { pixels ->
+            TvgCanvas.sw().use { canvas -> /* ... */ }
+            // wasmJs TvgPixelBuffer.readPixels() returns the pixels as IntArray
+        }
+    }
+}
+```
+
+```javascript
+// JavaScript entry point (browser or Node)
+import { initThorVG } from "@enaium/thorvg-kmp";
+await initThorVG();
+await import("./your-kotlin-wasm-app.mjs"); // main() runs now
+```
+
+The glue also exposes `writeVirtualFile(path, base64)` / `readVirtualFile(path)`
+for the Emscripten MEMFS, so `TvgPicture.load(path)` and `TvgSaver` can exchange
+files with the host. Base64 marshaling is used for pixel buffers on wasm; this
+is deliberately simple and portable rather than zero-copy.
+
 ### Lifetime rules (matching ThorVG)
 
 - `ThorVG.init/term` are reference-counted. Fonts registered with `loadFont`/`loadFontData` are
@@ -92,6 +134,7 @@ based on.
 | `thorvg_picture` | `PicturePng`, `PictureJpg`, `PictureWebp`, `PictureRaw`, `DataLoad` |
 | `thorvg_text` | `TextTtf`, `TextMetrics`, `TextLineWrap` |
 | `thorvg_lottie` | `Animation`, `SaverGif`, `GifAnimation` |
+| `thorvg_wasm` | Kotlin/Wasm runner: Shapes + SVG from memory + Accessor + Lottie GIF saver |
 | `thorvg_android` | Android app rendering the `Shapes` demo into a Bitmap |
 
 Examples use the assets bundled in the ThorVG submodule (`thorvg/test/resources/...`), so run them
@@ -106,6 +149,8 @@ from the repository root. JVM and Kotlin/Native produce identical pixel checksum
 ./gradlew :examples:thorvg_shapes:runDebugExecutableLinuxX64
 # Android
 ./gradlew :examples:thorvg_android:assembleDebug
+# Kotlin/Wasm (requires Emscripten SDK; preloads the wasm module in Node)
+./gradlew :examples:thorvg_wasm:runWasm
 ```
 
 ## Building from source
@@ -118,6 +163,8 @@ Requirements:
 - Platform toolchains as needed: Xcode command line tools (macOS), `aarch64-linux-gnu-gcc/g++`
   (Linux arm64), `x86_64-w64-mingw32-gcc/g++` (MinGW), Android NDK 27 (Android ABI builds).
 - A checked-out submodule: `git submodule update --init --recursive`.
+- Emscripten SDK for the wasmJs/npm output (`$EMSDK`, `~/emsdk`, or
+  `-Pwasm.emsdk=<path>`), plus Node 20+ for the wasm example.
 
 Kotlin/Native's Android targets link against its own bundled NDK toolchain rather than the SDK NDK.
 `ensureKonanAndroidToolchain` downloads it on first use (~450 MB); the SDK NDK is only used for the
@@ -143,9 +190,12 @@ klibs, which is why releases publish each target from the runner that can build 
   - Linux: `linuxX64`, `linuxArm64`, `mingwX64` klibs and the `linux-*` JNI artifacts
   - Android: `androidNative*` klibs, the Android AAR and the `android-jvm` AAR
   - Windows: the `windows-x86_64` JNI artifact
+  - Linux: the `wasmJs` klib and the `@enaium/thorvg-kmp` npm package
+    (Emscripten module + JS glue)
 
 Required secrets: `MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_PASSWORD`, `SIGNING_KEY` (base64 PGP
-secret key), `SIGNING_KEY_ID`, `SIGNING_PASSWORD`.
+secret key), `SIGNING_KEY_ID`, `SIGNING_PASSWORD`, `NPM_PUBLISH_KEY` (npm token for
+`@enaium/thorvg-kmp`). The npm publish task also accepts `-Pnpm.publish.key=<token>` locally.
 
 ## License
 
