@@ -9,11 +9,12 @@ name: Publish
 #   macos-latest   -> :thorvg-kmp metadata + jvm + Apple klibs
 #                     (macOS/iOS/tvOS/watchOS)
 #                     + thorvg-kmp-jni-jvm-darwin-{aarch64,x86_64}
-#   ubuntu-latest  -> :thorvg-kmp linuxX64/linuxArm64/mingwX64 klibs
+#   ubuntu-latest  -> :thorvg-kmp linuxX64/linuxArm64 klibs
 #                     + thorvg-kmp-jni-jvm-linux-{x86_64,aarch64}
 #   ubuntu-latest  -> :thorvg-kmp androidNative* klibs + android AAR
 #                     + thorvg-kmp-android-jvm AAR
 #   windows-latest -> thorvg-kmp-jni-jvm-windows-x86_64
+#                     + :thorvg-kmp mingwX64 klib (native MinGW runtime)
 #   ubuntu-latest  -> :thorvg-kmp wasmJs klib
 #
 # The @enaium/thorvg-kmp npm package is published manually from a developer
@@ -28,7 +29,7 @@ name: Publish
 
 jobs:
   publish-macos:
-    name: Publish Apple (metadata + jvm + macOS/iOS/tvOS klibs + darwin JNI)
+    name: Publish Apple (metadata + jvm + macOS/iOS/tvOS/watchOS klibs + darwin JNI)
     runs-on: macos-latest
     steps:
       - name: Check out repository
@@ -81,7 +82,7 @@ jobs:
           ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
 
   publish-linux:
-    name: Publish Linux (linuxX64/linuxArm64/mingwX64 klibs + linux JNI)
+    name: Publish Linux (linuxX64/linuxArm64 klibs + linux JNI)
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -100,7 +101,6 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y \
             ninja-build meson cmake \
-            gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 \
             gcc-aarch64-linux-gnu g++-aarch64-linux-gnu
 
       - name: Setup Gradle
@@ -118,7 +118,6 @@ jobs:
           -Psigning.password="${{ secrets.SIGNING_PASSWORD }}"
           :thorvg-kmp:publishLinuxX64PublicationToMavenCentralRepository
           :thorvg-kmp:publishLinuxArm64PublicationToMavenCentralRepository
-          :thorvg-kmp:publishMingwX64PublicationToMavenCentralRepository
           :jni-jvm-linux-x86_64:publishMavenPublicationToMavenCentralRepository
           :jni-jvm-linux-aarch64:publishMavenPublicationToMavenCentralRepository
           --continue
@@ -176,7 +175,7 @@ jobs:
           ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
 
   publish-windows:
-    name: Publish Windows (windows-x86_64 JNI)
+    name: Publish Windows (windows-x86_64 JNI + mingwX64 klib)
     runs-on: windows-latest
     steps:
       - name: Check out repository
@@ -218,6 +217,7 @@ jobs:
           -Psigning.keyId="${{ secrets.SIGNING_KEY_ID }}"
           -Psigning.secretKeyRingFile="${{ runner.temp }}\signing-key.gpg"
           -Psigning.password="${{ secrets.SIGNING_PASSWORD }}"
+          :thorvg-kmp:publishMingwX64PublicationToMavenCentralRepository
           :jni-jvm-windows-x86_64:publishMavenPublicationToMavenCentralRepository
           --continue
         env:

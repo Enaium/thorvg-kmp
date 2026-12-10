@@ -298,9 +298,9 @@ klibs, which is why releases publish each target from the runner that can build 
 - `.github/workflows/publish.yml` publishes immutable Maven Central coordinates from the matching
   runners:
   - Apple: metadata, JVM, macOS/iOS/tvOS/watchOS klibs and the `darwin-*` JNI artifacts
-  - Linux: `linuxX64`, `linuxArm64`, `mingwX64` klibs and the `linux-*` JNI artifacts
+  - Linux: `linuxX64` and `linuxArm64` klibs plus the `linux-*` JNI artifacts
   - Android: `androidNative*` klibs, the Android AAR and the `android-jvm` AAR
-  - Windows: the `windows-x86_64` JNI artifact
+  - Windows: the `mingwX64` klib and the `windows-x86_64` JNI artifact
   - Linux: the `wasmJs` klib
 
 GitHub Actions publishes Maven Central artifacts only. The `@enaium/thorvg-kmp` npm package is
