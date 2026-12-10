@@ -35,6 +35,7 @@ GL and WebGPU canvases are not compiled in.
 - `jni/android-jvm` — AAR with the four Android ABI JNI libraries.
 - `thorvg/` — pinned ThorVG git submodule; every native artifact is built from it with Meson.
 - `wasm/` — Emscripten JS glue and npm package README; built by `assembleWasmNpm`.
+- `benchmarks/` — ports of the official thorvg.benchmark workloads with `SDL_Renderer` and `SDL_GPU` presentation.
 - `examples/common` — ThorVG scene interface, SDL window/texture host and platform loops.
 - `examples/wasm` — shared wasm runtime: module bootstrap, asset preloading, browser/Node hosts.
 
@@ -193,6 +194,30 @@ The browser host initializes both Emscripten modules, preloads the ThorVG test a
 `apps/<example>/thorvg-kmp-examples-<example>.mjs`. The Node runner is
 `build/wasm-runtime/runner.mjs`. Both hosts use the same `examples/wasm` sources; the Kotlin/Wasm
 entry points call the shared SDL host in `examples/common`.
+
+## Benchmarks
+
+`benchmarks/` ports the official
+[thorvg.benchmark](https://github.com/thorvg/thorvg.benchmark) workloads
+(rectangles, circles, stroked designer paths, stroked rectangles, images,
+multi-image layouts, linear/radial gradients and blend modes). It renders with ThorVG's software canvas and presents the
+result through two SDL APIs:
+
+- `renderer`: `SDL_Renderer` texture upload + `RenderTexture`
+- `gpu`: `SDL_GPU` texture upload + swapchain blit/present
+
+```bash
+# Quick run, both presentation APIs
+./gradlew :benchmarks:jvmRun --args="--benchmark=rect --present=both \
+  --frames=100 --warmup=10 --width=1280 --height=720 --count=2000"
+# All workloads through SDL_Renderer
+./gradlew :benchmarks:jvmRun --args="--benchmark=all --present=renderer \
+  --frames=10 --warmup=1 --width=640 --height=360 --count=200"
+```
+
+Native binaries read the CLI from `THORVG_BENCHMARK_ARGS`. Results are written
+to `build/benchmarks/*.json`. See `benchmarks/README.md` for the workload map
+and the GPU/dummy-driver behavior.
 
 ## Building from source
 

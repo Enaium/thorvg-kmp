@@ -8,7 +8,7 @@ name: Test
 # official-example ports on the JVM and natively.
 #
 #   macOS ARM64 -> metadata + jvm + macos klibs, darwin JNI artifacts,
-#                  JVM/native tests, all JVM + macOS examples
+#                  JVM/native tests, all JVM + macOS examples, benchmark smoke
 #   Linux x64   -> linuxX64/linuxArm64/mingwX64 klibs, linux JNI artifacts,
 #                  JVM/linux native tests, JVM/linux examples, MinGW link check
 #   Android x64 -> androidNative klibs, Android AAR + android-jvm AAR, APK
@@ -96,8 +96,19 @@ jobs:
           :examples:thorvg_text:runDebugExecutableMacosArm64
           :examples:thorvg_lottie:runDebugExecutableMacosArm64
 
-      - name: Link macOS x86_64 example
-        run: ./gradlew --no-daemon :examples:thorvg_shapes:linkDebugExecutableMacosX64
+      - name: Benchmark smoke (SDL renderer)
+        env:
+          SDL_VIDEO_DRIVER: dummy
+          SDL_AUDIO_DRIVER: dummy
+        run: >
+          ./gradlew --no-daemon :benchmarks:jvmRun --args="--benchmark=rect,image,multiimage
+          --present=renderer --frames=2 --warmup=1 --width=320 --height=180 --count=50"
+
+      - name: Link macOS x86_64 example and benchmark
+        run: >
+          ./gradlew --no-daemon
+          :examples:thorvg_shapes:linkDebugExecutableMacosX64
+          :benchmarks:linkDebugExecutableMacosArm64
 
   test-linux:
     name: Test Linux x64
@@ -179,8 +190,19 @@ jobs:
           :examples:thorvg_text:runDebugExecutableLinuxX64
           :examples:thorvg_lottie:runDebugExecutableLinuxX64
 
-      - name: Link MinGW example
-        run: ./gradlew --no-daemon :examples:thorvg_shapes:linkDebugExecutableMingwX64
+      - name: Benchmark smoke (SDL renderer)
+        env:
+          SDL_VIDEO_DRIVER: dummy
+          SDL_AUDIO_DRIVER: dummy
+        run: >
+          ./gradlew --no-daemon :benchmarks:jvmRun --args="--benchmark=rect
+          --present=renderer --frames=2 --warmup=1 --width=320 --height=180 --count=50"
+
+      - name: Link MinGW example and benchmark
+        run: >
+          ./gradlew --no-daemon
+          :examples:thorvg_shapes:linkDebugExecutableMingwX64
+          :benchmarks:linkDebugExecutableLinuxX64
 
   test-android:
     name: Test Android (androidNative + AARs + APK)

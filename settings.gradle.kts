@@ -22,6 +22,7 @@ dependencyResolutionManagement {
 rootProject.name = "thorvg-kmp"
 
 include(":thorvg-kmp")
+include(":benchmarks")
 
 // Per-OS/arch JNI artifacts that bundle the prebuilt libthorvg_jni shared
 // library as a classpath resource. NativeLoader extracts the matching one at
