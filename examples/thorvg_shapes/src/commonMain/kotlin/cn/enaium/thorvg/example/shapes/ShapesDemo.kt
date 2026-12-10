@@ -24,39 +24,39 @@
 
 package cn.enaium.thorvg.example.shapes
 
-import cn.enaium.thorvg.TvgCanvas
+import cn.enaium.thorvg.example.common.ExampleTarget
 import cn.enaium.thorvg.TvgColor
 import cn.enaium.thorvg.TvgShape
 import cn.enaium.thorvg.require
 
-internal fun drawShapes(canvas: TvgCanvas) {
+internal fun drawShapes(target: ExampleTarget) {
     // Composite shape: rounded rectangle + two circles.
     TvgShape().apply {
         appendRect(0f, 0f, 300f, 300f, 50f, 50f).require()
         appendCircle(400f, 150f, 150f, 150f).require()
         appendCircle(600f, 150f, 150f, 100f).require()
         fillColor = TvgColor(255, 255, 0)
-        canvas.add(this).require()
+        target.add(this).require()
     }
 
     // Round rectangle.
     TvgShape().apply {
         appendRect(0f, 450f, 300f, 300f, 50f, 50f).require()
         fillColor = TvgColor(0, 255, 0)
-        canvas.add(this).require()
+        target.add(this).require()
     }
 
     // Circle.
     TvgShape().apply {
         appendCircle(400f, 600f, 150f, 150f).require()
         fillColor = TvgColor(255, 255, 0)
-        canvas.add(this).require()
+        target.add(this).require()
     }
 
     // Ellipse.
     TvgShape().apply {
         appendCircle(600f, 600f, 150f, 100f).require()
         fillColor = TvgColor(0, 255, 255)
-        canvas.add(this).require()
+        target.add(this).require()
     }
 }

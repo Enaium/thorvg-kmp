@@ -24,13 +24,13 @@
 
 package cn.enaium.thorvg.example.shapes
 
-import cn.enaium.thorvg.TvgCanvas
+import cn.enaium.thorvg.example.common.ExampleTarget
 import cn.enaium.thorvg.TvgColor
 import cn.enaium.thorvg.TvgFillRule
 import cn.enaium.thorvg.TvgShape
 import cn.enaium.thorvg.require
 
-internal fun drawFillRule(canvas: TvgCanvas) {
+internal fun drawFillRule(target: ExampleTarget) {
     TvgShape().apply {
         moveTo(205f, 35f).require()
         lineTo(330f, 355f).require()
@@ -40,7 +40,7 @@ internal fun drawFillRule(canvas: TvgCanvas) {
         closePath().require()
         fillColor = TvgColor.WHITE
         fillRule = TvgFillRule.NON_ZERO
-        canvas.add(this).require()
+        target.add(this).require()
     }
 
     TvgShape().apply {
@@ -52,6 +52,6 @@ internal fun drawFillRule(canvas: TvgCanvas) {
         closePath().require()
         fillColor = TvgColor.WHITE
         fillRule = TvgFillRule.EVEN_ODD
-        canvas.add(this).require()
+        target.add(this).require()
     }
 }

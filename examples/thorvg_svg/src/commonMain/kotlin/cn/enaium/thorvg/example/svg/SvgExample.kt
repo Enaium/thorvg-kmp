@@ -26,7 +26,7 @@
 package cn.enaium.thorvg.example.svg
 
 import cn.enaium.thorvg.TvgAccessor
-import cn.enaium.thorvg.TvgCanvas
+import cn.enaium.thorvg.example.common.ExampleTarget
 import cn.enaium.thorvg.TvgColor
 import cn.enaium.thorvg.TvgPicture
 import cn.enaium.thorvg.TvgPoint
@@ -37,7 +37,7 @@ import cn.enaium.thorvg.example.common.ExampleScene
 import cn.enaium.thorvg.example.common.runSdlExample
 
 /**
- * Official ThorVG SVG demos, rendered to PNG:
+ * Official ThorVG SVG demos, shown in an SDL window:
  * - `PictureSvg`: centered, aspect-preserving SVG rendering
  * - `Svg`: a grid of bundled SVG documents
  * - `Accessor`: walking accessible SVG nodes and mutating them by id
@@ -66,7 +66,7 @@ object SvgExample {
     fun run() = runSdlExample("ThorVG SVG", scenes())
 
     /** Port of `src/PictureSvg.cpp` / `src/Picture.cpp` centering logic. */
-    private fun pictureSvg(canvas: TvgCanvas) {
+    private fun pictureSvg(target: ExampleTarget) {
         val picture = TvgPicture()
         picture.origin = TvgPoint(0.5f, 0.5f)
         picture.load("thorvg/test/resources/test0.svg").require()
@@ -75,11 +75,11 @@ object SvgExample {
         val scale = if (intrinsic.x > intrinsic.y) 1024f / intrinsic.x else 1024f / intrinsic.y
         picture.scale(scale).require()
         picture.translate(512f, 512f).require()
-        canvas.add(picture).require()
+        target.add(picture).require()
     }
 
     /** Port of `src/Svg.cpp`: a grid of SVG files scaled to fit their cells. */
-    private fun svgGrid(canvas: TvgCanvas) {
+    private fun svgGrid(target: ExampleTarget) {
         val files = listOf(
             "thorvg/test/resources/test0.svg",
             "thorvg/test/resources/test1.svg",
@@ -100,12 +100,12 @@ object SvgExample {
                 (index % columns) * cell + cell / 2f,
                 (index / columns) * cell + cell / 2f,
             ).require()
-            canvas.add(picture).require()
+            target.add(picture).require()
         }
     }
 
     /** Port of `src/Accessor.cpp`. */
-    private fun accessor(canvas: TvgCanvas) {
+    private fun accessor(target: ExampleTarget) {
         val picture = TvgPicture()
         picture.setAccessible(true).require()
         picture.loadData(ACCESSIBLE_SVG.encodeToByteArray(), "svg").require()
@@ -129,6 +129,6 @@ object SvgExample {
             println("[Accessor] direct node lookup: ${star.type}")
         }
 
-        canvas.add(picture).require()
+        target.add(picture).require()
     }
 }

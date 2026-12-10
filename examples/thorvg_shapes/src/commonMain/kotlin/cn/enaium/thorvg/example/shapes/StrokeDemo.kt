@@ -24,14 +24,14 @@
 
 package cn.enaium.thorvg.example.shapes
 
-import cn.enaium.thorvg.TvgCanvas
+import cn.enaium.thorvg.example.common.ExampleTarget
 import cn.enaium.thorvg.TvgColor
 import cn.enaium.thorvg.TvgShape
 import cn.enaium.thorvg.TvgStrokeCap
 import cn.enaium.thorvg.TvgStrokeJoin
 import cn.enaium.thorvg.require
 
-internal fun drawStroke(canvas: TvgCanvas) {
+internal fun drawStroke(target: ExampleTarget) {
     val joins = listOf(TvgStrokeJoin.BEVEL, TvgStrokeJoin.ROUND, TvgStrokeJoin.MITER)
     joins.forEachIndexed { index, join ->
         TvgShape().apply {
@@ -40,7 +40,7 @@ internal fun drawStroke(canvas: TvgCanvas) {
             strokeColor = TvgColor.WHITE
             strokeJoin = join
             strokeWidth = 10f
-            canvas.add(this).require()
+            target.add(this).require()
         }
     }
 
@@ -50,7 +50,7 @@ internal fun drawStroke(canvas: TvgCanvas) {
             fillColor = TvgColor(50, 50, 50)
             strokeColor = TvgColor.WHITE
             strokeWidth = width
-            canvas.add(this).require()
+            target.add(this).require()
         }
     }
 
@@ -62,7 +62,7 @@ internal fun drawStroke(canvas: TvgCanvas) {
             strokeColor = TvgColor.WHITE
             strokeWidth = (i + 1).toFloat()
             strokeCap = TvgStrokeCap.ROUND
-            canvas.add(this).require()
+            target.add(this).require()
         }
         TvgShape().apply {
             moveTo(500f + 25f * i, 550f).require()
@@ -70,7 +70,7 @@ internal fun drawStroke(canvas: TvgCanvas) {
             strokeColor = TvgColor.WHITE
             strokeWidth = (i + 1).toFloat()
             strokeCap = TvgStrokeCap.ROUND
-            canvas.add(this).require()
+            target.add(this).require()
         }
     }
 
@@ -83,7 +83,7 @@ internal fun drawStroke(canvas: TvgCanvas) {
             strokeColor = TvgColor.WHITE
             strokeWidth = 15f
             strokeCap = cap
-            canvas.add(this).require()
+            target.add(this).require()
         }
     }
 }

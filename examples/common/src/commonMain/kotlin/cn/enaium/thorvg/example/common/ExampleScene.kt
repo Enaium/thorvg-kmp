@@ -22,8 +22,9 @@
 
 package cn.enaium.thorvg.example.common
 
-import cn.enaium.thorvg.TvgCanvas
 import cn.enaium.thorvg.TvgColor
+import cn.enaium.thorvg.TvgPaint
+import cn.enaium.thorvg.TvgResult
 
 /**
  * One demo scene shown in an SDL window.
@@ -49,13 +50,21 @@ interface ExampleScene : AutoCloseable {
     /** Loads assets and prepares persistent state after ThorVG initialization. */
     fun prepare() {}
 
-    /** Adds all paints to [canvas]; called once per activation. */
-    fun build(canvas: TvgCanvas)
+    /** Adds all paints to [target]; called once per activation. */
+    fun build(target: ExampleTarget)
 
     /** Advances an animated scene to [elapsedMs]. */
     fun update(elapsedMs: Long) {}
 
     override fun close() {}
+}
+
+/**
+ * Receives the paints of a scene. The host forwards them to a root scene that
+ * is scaled for the window's backing-pixel density.
+ */
+fun interface ExampleTarget {
+    fun add(paint: TvgPaint): TvgResult
 }
 
 /** A scene whose drawing code is a lambda. */
@@ -66,10 +75,10 @@ class DrawingScene(
     override val background: TvgColor? = TvgColor.BLACK,
     override val animated: Boolean = false,
     private val prepareBlock: () -> Unit = {},
-    private val drawBlock: (TvgCanvas) -> Unit,
+    private val drawBlock: (ExampleTarget) -> Unit,
 ) : ExampleScene {
 
     override fun prepare() = prepareBlock()
 
-    override fun build(canvas: TvgCanvas) = drawBlock(canvas)
+    override fun build(target: ExampleTarget) = drawBlock(target)
 }

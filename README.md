@@ -128,6 +128,10 @@ an ARGB buffer and presents it through an **SDL3** window/renderer/texture provi
 of a module; Escape quits. The source comments name the upstream `src/*.cpp` file each port is based
 on.
 
+Windows are created with `SDL_WINDOW_HIGH_PIXEL_DENSITY`; the ThorVG scene renders
+into a backing-pixel-density buffer (window pixels / logical points) and is uploaded 1:1, so
+Retina/HiDPI displays get native-resolution vector output instead of an upscaled 800x800 buffer.
+
 Every cross-platform example also builds as a standalone Kotlin/Wasm executable. The shared wasm
 runtime stages the Emscripten SDL3/ThorVG modules, the ThorVG test assets and the Node/browser hosts
 under `build/wasm-runtime`; there is no separate wasm example module. The examples use

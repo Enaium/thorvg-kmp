@@ -25,7 +25,7 @@
 package cn.enaium.thorvg.example.lottie
 
 import cn.enaium.thorvg.TvgAnimation
-import cn.enaium.thorvg.TvgCanvas
+import cn.enaium.thorvg.example.common.ExampleTarget
 import cn.enaium.thorvg.TvgColor
 import cn.enaium.thorvg.TvgPicture
 import cn.enaium.thorvg.TvgPoint
@@ -71,8 +71,8 @@ private class LottieScene : ExampleScene {
         picture = drawing
     }
 
-    override fun build(canvas: TvgCanvas) {
-        canvas.add(picture!!).require()
+    override fun build(target: ExampleTarget) {
+        target.add(picture!!).require()
     }
 
     override fun update(elapsedMs: Long) {

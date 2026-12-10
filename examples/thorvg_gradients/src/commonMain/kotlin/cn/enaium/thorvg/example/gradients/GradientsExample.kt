@@ -25,7 +25,7 @@
 
 package cn.enaium.thorvg.example.gradients
 
-import cn.enaium.thorvg.TvgCanvas
+import cn.enaium.thorvg.example.common.ExampleTarget
 import cn.enaium.thorvg.TvgColor
 import cn.enaium.thorvg.TvgColorStop
 import cn.enaium.thorvg.TvgGradient
@@ -37,7 +37,7 @@ import cn.enaium.thorvg.example.common.ExampleScene
 import cn.enaium.thorvg.example.common.runSdlExample
 
 /**
- * Official ThorVG gradient demos, rendered to PNG:
+ * Official ThorVG gradient demos, shown in an SDL window:
  * - `LinearGradient`: two, three and four stop linear fills
  * - `RadialGradient`: focal points and radius
  * - `ConicGradient`: circular color sweeps
@@ -55,7 +55,7 @@ object GradientsExample {
     fun run() = runSdlExample("ThorVG Gradients", scenes())
 
     /** Port of `src/LinearGradient.cpp`. */
-    private fun linear(canvas: TvgCanvas) {
+    private fun linear(target: ExampleTarget) {
         checkColorStopRoundtrip()
         TvgShape().apply {
             appendRect(0f, 0f, 400f, 400f).require()
@@ -65,7 +65,7 @@ object GradientsExample {
                     TvgColorStop(1f, TvgColor.WHITE),
                 )
             }
-            canvas.add(this).require()
+            target.add(this).require()
         }
 
         TvgShape().apply {
@@ -77,7 +77,7 @@ object GradientsExample {
                     TvgColorStop(1f, TvgColor.WHITE),
                 )
             }
-            canvas.add(this).require()
+            target.add(this).require()
         }
 
         TvgShape().apply {
@@ -90,7 +90,7 @@ object GradientsExample {
                     TvgColorStop(1f, TvgColor.WHITE),
                 )
             }
-            canvas.add(this).require()
+            target.add(this).require()
         }
     }
 
@@ -113,7 +113,7 @@ object GradientsExample {
     }
 
     /** Port of `src/RadialGradient.cpp`. */
-    private fun radial(canvas: TvgCanvas) {
+    private fun radial(target: ExampleTarget) {
         TvgShape().apply {
             appendRect(0f, 0f, 400f, 400f).require()
             gradient = TvgGradient.Radial(TvgPoint(200f, 200f), 200f).apply {
@@ -122,7 +122,7 @@ object GradientsExample {
                     TvgColorStop(1f, TvgColor.BLACK),
                 )
             }
-            canvas.add(this).require()
+            target.add(this).require()
         }
 
         TvgShape().apply {
@@ -134,7 +134,7 @@ object GradientsExample {
                     TvgColorStop(1f, TvgColor.WHITE),
                 )
             }
-            canvas.add(this).require()
+            target.add(this).require()
         }
 
         TvgShape().apply {
@@ -152,12 +152,12 @@ object GradientsExample {
                     TvgColorStop(1f, TvgColor.WHITE),
                 )
             }
-            canvas.add(this).require()
+            target.add(this).require()
         }
     }
 
     /** Port of `src/ConicGradient.cpp`. */
-    private fun conic(canvas: TvgCanvas) {
+    private fun conic(target: ExampleTarget) {
         TvgShape().apply {
             appendRect(0f, 0f, 400f, 400f).require()
             gradient = TvgGradient.Conic(TvgPoint(200f, 200f), 0f).apply {
@@ -166,7 +166,7 @@ object GradientsExample {
                     TvgColorStop(1f, TvgColor.BLACK),
                 )
             }
-            canvas.add(this).require()
+            target.add(this).require()
         }
 
         TvgShape().apply {
@@ -179,7 +179,7 @@ object GradientsExample {
                     TvgColorStop(1f, TvgColor(0, 255, 255)),
                 )
             }
-            canvas.add(this).require()
+            target.add(this).require()
         }
 
         TvgShape().apply {
@@ -192,7 +192,7 @@ object GradientsExample {
                     TvgColorStop(1f, TvgColor.WHITE),
                 )
             }
-            canvas.add(this).require()
+            target.add(this).require()
         }
     }
 }

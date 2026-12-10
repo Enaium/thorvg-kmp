@@ -37,9 +37,11 @@ import cn.enaium.sdl.SDLWindowFlags
 import cn.enaium.thorvg.ThorVG
 import cn.enaium.thorvg.TvgCanvas
 import cn.enaium.thorvg.TvgPixelBuffer
+import cn.enaium.thorvg.TvgScene
 import cn.enaium.thorvg.TvgShape
 import cn.enaium.thorvg.require
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * SDL-backed example host shared by JVM, native and wasm.
@@ -60,6 +62,9 @@ class SdlExampleApp(
     private var buffer: TvgPixelBuffer? = null
     private var canvas: TvgCanvas? = null
     private var packed: ByteArray? = null
+    private var renderWidth = 0
+    private var renderHeight = 0
+    private var renderDensity = 1f
 
     private var sceneIndex = 0
     private var sceneStartedAt = 0L
@@ -87,7 +92,15 @@ class SdlExampleApp(
         }
         sdlInitialized = true
         headless = SDL.getCurrentVideoDriver() == "dummy"
-        window = SDL.createWindow(title, WINDOW_WIDTH, WINDOW_HEIGHT, SDLWindowFlags.RESIZABLE)
+        // HIGH_PIXEL_DENSITY makes macOS/iOS/browsers expose the native
+        // backing-pixel size; the renderer then letterboxes the scene at the
+        // physical resolution instead of the logical point size.
+        window = SDL.createWindow(
+            title,
+            WINDOW_WIDTH,
+            WINDOW_HEIGHT,
+            SDLWindowFlags.RESIZABLE or SDLWindowFlags.HIGH_PIXEL_DENSITY,
+        )
         renderer = SDL.createRenderer(window!!)
         ThorVG.init(threads = 0).require("ThorVG.init")
         thorvgInitialized = true
@@ -157,21 +170,26 @@ class SdlExampleApp(
 
     private fun renderScene() {
         val scene = scenes[sceneIndex]
-        ensureTarget(scene)
+        if (ensureTarget(scene)) {
+            sceneBuilt = false
+            sceneRendered = false
+        }
         if (!prepared[sceneIndex]) {
             scene.prepare()
             prepared[sceneIndex] = true
         }
         if (!sceneBuilt) {
-            val canvas = canvas!!
+            val root = TvgScene()
+            root.scale(renderDensity).require()
             scene.background?.let { color ->
                 TvgShape().apply {
                     appendRect(0f, 0f, scene.width.toFloat(), scene.height.toFloat()).require()
                     fillColor = color
-                    canvas.add(this).require()
+                    root.add(this).require()
                 }
             }
-            scene.build(canvas)
+            scene.build(ExampleTarget { paint -> root.add(paint) })
+            canvas!!.add(root).require()
             sceneBuilt = true
         }
 
@@ -184,7 +202,7 @@ class SdlExampleApp(
             canvas.update().require()
             canvas.draw().require()
             canvas.sync().require()
-            upload(scene)
+            upload()
             sceneRendered = true
             updated = true
             if (headless) {
@@ -195,16 +213,26 @@ class SdlExampleApp(
         // A static scene only needs a present when it was rendered (or the
         // window size changed); polling events alone stays cheap.
         if (updated || lastPresentSize != renderer!!.outputSize) {
-            present(scene)
+            present()
             lastPresentSize = renderer!!.outputSize
         }
     }
 
-    private fun ensureTarget(scene: ExampleScene) {
+    /**
+     * Creates or resizes the ThorVG target to match the window's backing-pixel
+     * density. Returns true when the target was recreated and the scene has to
+     * be rebuilt.
+     */
+    private fun ensureTarget(scene: ExampleScene): Boolean {
+        val density = pixelDensity()
+        val width = (scene.width * density).roundToInt().coerceAtLeast(scene.width)
+        val height = (scene.height * density).roundToInt().coerceAtLeast(scene.height)
         val current = buffer
-        if (current != null && current.width == scene.width && current.height == scene.height) return
+        if (current != null && current.width == width && current.height == height && renderDensity == density) {
+            return false
+        }
         releaseTarget()
-        val pixels = TvgPixelBuffer(scene.width, scene.height)
+        val pixels = TvgPixelBuffer(width, height)
         buffer = pixels
         val newCanvas = TvgCanvas.sw()
         canvas = newCanvas
@@ -212,12 +240,25 @@ class SdlExampleApp(
         val newTexture = renderer!!.createTexture(
             SDLPixelFormat.ARGB8888,
             SDLTextureAccess.STREAMING,
-            scene.width,
-            scene.height,
+            width,
+            height,
         )
         newTexture.scaleMode = cn.enaium.sdl.SDLScaleMode.LINEAR
         texture = newTexture
-        packed = ByteArray(scene.width * scene.height * 4)
+        packed = ByteArray(width * height * 4)
+        renderWidth = width
+        renderHeight = height
+        renderDensity = density
+        return true
+    }
+
+    /** Physical pixels per logical window point (Retina/HiDPI aware). */
+    private fun pixelDensity(): Float {
+        val output = renderer?.outputSize ?: return 1f
+        val logical = window?.size ?: return 1f
+        if (logical.x <= 0 || logical.y <= 0 || output.x <= 0 || output.y <= 0) return 1f
+        val density = min(output.x.toFloat() / logical.x, output.y.toFloat() / logical.y)
+        return density.coerceIn(1f, 4f)
     }
 
     private fun releaseTarget() {
@@ -228,9 +269,12 @@ class SdlExampleApp(
         buffer?.close()
         buffer = null
         packed = null
+        renderWidth = 0
+        renderHeight = 0
+        renderDensity = 1f
     }
 
-    private fun upload(scene: ExampleScene) {
+    private fun upload() {
         val pixels = buffer!!.readPixels()
         val bytes = packed!!
         var offset = 0
@@ -240,23 +284,22 @@ class SdlExampleApp(
             bytes[offset++] = (pixel ushr 16).toByte()
             bytes[offset++] = (pixel ushr 24).toByte()
         }
-        check(texture!!.update(null, bytes, scene.width * 4)) {
+        check(texture!!.update(null, bytes, renderWidth * 4)) {
             "SDL texture upload failed: ${SDL.error()}"
         }
     }
 
-    private fun present(scene: ExampleScene) {
+    private fun present() {
         val renderer = renderer!!
         renderer.setDrawColor(0, 0, 0)
         renderer.clear()
         val output = renderer.outputSize
-        val width = if (output.x > 0) output.x.toFloat() else scene.width.toFloat()
-        val height = if (output.y > 0) output.y.toFloat() else scene.height.toFloat()
-        val sceneWidth = scene.width.toFloat()
-        val sceneHeight = scene.height.toFloat()
-        val scale = min(width / sceneWidth, height / sceneHeight)
-        val dstWidth = sceneWidth * scale
-        val dstHeight = sceneHeight * scale
+        val width = if (output.x > 0) output.x.toFloat() else renderWidth.toFloat()
+        val height = if (output.y > 0) output.y.toFloat() else renderHeight.toFloat()
+        val textureSize = texture!!.size
+        val scale = min(width / textureSize.x, height / textureSize.y)
+        val dstWidth = textureSize.x * scale
+        val dstHeight = textureSize.y * scale
         check(
             renderer.renderTexture(
                 texture!!,

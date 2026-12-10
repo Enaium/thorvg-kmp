@@ -25,7 +25,7 @@
 
 package cn.enaium.thorvg.example.text
 
-import cn.enaium.thorvg.TvgCanvas
+import cn.enaium.thorvg.example.common.ExampleTarget
 import cn.enaium.thorvg.TvgColor
 import cn.enaium.thorvg.TvgShape
 import cn.enaium.thorvg.TvgText
@@ -39,7 +39,7 @@ import cn.enaium.thorvg.example.common.ExampleScene
 import cn.enaium.thorvg.example.common.runSdlExample
 
 /**
- * Official ThorVG text demos, rendered to PNG:
+ * Official ThorVG text demos, shown in an SDL window:
  * - `TextTtf`: font registration, sizes, italic and colors
  * - `TextMetrics`: font/glyph metrics and a caret
  * - `TextLineWrap`: character, word, smart and ellipsis wrapping
@@ -80,13 +80,13 @@ object TextExample {
     }
 
     /** Port of `src/TextTtf.cpp` using the bundled Public Sans font. */
-    private fun textTtf(canvas: TvgCanvas) {
+    private fun textTtf(target: ExampleTarget) {
         TvgText().apply {
             setFont(FONT).require()
             setSize(60f).require()
             text = "THORVG TrueType Font"
             setColor(TvgColor.WHITE).require()
-            canvas.add(this).require()
+            target.add(this).require()
         }
 
         TvgText().apply {
@@ -96,7 +96,7 @@ object TextExample {
             text = "Font = \"$FONT\", Size = 30, Style = Italic"
             translate(0f, 120f).require()
             setColor(TvgColor.WHITE).require()
-            canvas.add(this).require()
+            target.add(this).require()
         }
 
         TvgText().apply {
@@ -105,7 +105,7 @@ object TextExample {
             text = "Kerning Test: VA, AV, TJ, JT"
             translate(0f, 195f).require()
             setColor(TvgColor.WHITE).require()
-            canvas.add(this).require()
+            target.add(this).require()
         }
 
         listOf(
@@ -119,7 +119,7 @@ object TextExample {
                 text = label
                 setColor(color).require()
                 translate(index * 220f, 280f).require()
-                canvas.add(this).require()
+                target.add(this).require()
             }
         }
 
@@ -130,12 +130,12 @@ object TextExample {
             translate(500f, 380f).require()
             rotate(30f).require()
             setColor(TvgColor(200, 200, 200)).require()
-            canvas.add(this).require()
+            target.add(this).require()
         }
     }
 
     /** Port of the static parts of `src/TextMetrics.cpp`. */
-    private fun textMetrics(canvas: TvgCanvas) {
+    private fun textMetrics(target: ExampleTarget) {
         val border = 150f
         TvgShape().apply {
             strokeColor = TvgColor(100, 100, 100)
@@ -146,7 +146,7 @@ object TextExample {
             lineTo(SIZE - border, SIZE - border).require()
             lineTo(border, SIZE - border).require()
             closePath().require()
-            canvas.add(this).require()
+            target.add(this).require()
         }
 
         val content = "Type here: ThorVG"
@@ -157,7 +157,7 @@ object TextExample {
         text.setAlign(0f, 0f).require()
         text.setColor(TvgColor.WHITE).require()
         text.transform = cn.enaium.thorvg.TvgMatrix.translation(border + 10f, border + 10f)
-        canvas.add(text).require()
+        target.add(text).require()
 
         val metrics = text.metrics
         var caretX = border + 10f
@@ -171,7 +171,7 @@ object TextExample {
         TvgShape().apply {
             appendRect(caretX + 2f, caretY - metrics.ascent, 3f, metrics.ascent + 8f).require()
             fillColor = TvgColor(255, 255, 0)
-            canvas.add(this).require()
+            target.add(this).require()
         }
 
         println("[TextMetrics] lines=${text.lineCount}, length=${text.length}")
@@ -180,7 +180,7 @@ object TextExample {
     }
 
     /** Port of `src/TextLineWrap.cpp`. */
-    private fun textLineWrap(canvas: TvgCanvas) {
+    private fun textLineWrap(target: ExampleTarget) {
         val box = 230f to 120f
         val modes = listOf(
             "TextWrap::Character" to TvgTextWrap.CHARACTER,
@@ -196,13 +196,13 @@ object TextExample {
                 text = title
                 setColor(TvgColor(200, 200, 200)).require()
                 translate(x, y).require()
-                canvas.add(this).require()
+                target.add(this).require()
             }
             TvgShape().apply {
                 strokeColor = TvgColor(100, 100, 100)
                 strokeWidth = 1f
                 appendRect(x, y + 30f, box.first, box.second).require()
-                canvas.add(this).require()
+                target.add(this).require()
             }
         }
 
@@ -216,7 +216,7 @@ object TextExample {
                 setWrapMode(mode).require()
                 setColor(TvgColor.WHITE).require()
                 translate(x, y + 30f).require()
-                canvas.add(this).require()
+                target.add(this).require()
             }
         }
 

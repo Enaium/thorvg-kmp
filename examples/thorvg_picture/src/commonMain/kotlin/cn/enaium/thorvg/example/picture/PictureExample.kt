@@ -30,7 +30,7 @@
 
 package cn.enaium.thorvg.example.picture
 
-import cn.enaium.thorvg.TvgCanvas
+import cn.enaium.thorvg.example.common.ExampleTarget
 import cn.enaium.thorvg.TvgColor
 import cn.enaium.thorvg.TvgPicture
 import cn.enaium.thorvg.TvgPoint
@@ -43,7 +43,7 @@ import cn.enaium.thorvg.example.common.runSdlExample
 import cn.enaium.thorvg.TvgColorspace
 
 /**
- * Official ThorVG picture demos, rendered to PNG:
+ * Official ThorVG picture demos, shown in an SDL window:
  * - `PicturePng`, `PictureJpg`, `PictureWebp`: path load + byte load
  * - `PictureRaw`: raw ARGB pixels, rotation, scaling and clipping
  * - `DataLoad`: decoding a document from memory
@@ -68,7 +68,7 @@ object PictureExample {
     fun run() = runSdlExample("ThorVG Picture", scenes())
 
     /** Port of `src/PicturePng.cpp` / `PictureJpg.cpp` / `PictureWebp.cpp`. */
-    private fun pictureGrid(canvas: TvgCanvas, path: String, mimeType: String) {
+    private fun pictureGrid(target: ExampleTarget, path: String, mimeType: String) {
         val opacity = 31
         for (i in 0 until 7) {
             TvgPicture().apply {
@@ -77,7 +77,7 @@ object PictureExample {
                 rotate(30f * i).require()
                 size = TvgPoint(200f, 200f)
                 this.opacity = opacity + opacity * i
-                canvas.add(this).require()
+                target.add(this).require()
             }
         }
 
@@ -86,12 +86,12 @@ object PictureExample {
             loadData(data, mimeType, copy = true).require()
             translate(380f, 0f).require()
             scale(0.8f).require()
-            canvas.add(this).require()
+            target.add(this).require()
         }
     }
 
     /** Port of `src/PictureRaw.cpp`. */
-    private fun raw(canvas: TvgCanvas) {
+    private fun raw(target: ExampleTarget) {
         val bytes = readBytes(RAW) ?: error("missing asset $RAW")
         val pixels = IntArray(bytes.size / 4) { i ->
             val base = i * 4
@@ -104,7 +104,7 @@ object PictureExample {
         TvgPicture().apply {
             loadRaw(pixels, 200, 300, TvgColorspace.ARGB8888, copy = true).require()
             translate(400f, 250f).require()
-            canvas.add(this).require()
+            target.add(this).require()
         }
 
         TvgPicture().apply {
@@ -116,17 +116,17 @@ object PictureExample {
             clip = TvgShape().apply {
                 appendCircle(350f, 350f, 200f).require()
             }
-            canvas.add(this).require()
+            target.add(this).require()
         }
     }
 
     /** Port of `src/DataLoad.cpp` using an SVG from the ThorVG test assets. */
-    private fun dataLoad(canvas: TvgCanvas) {
+    private fun dataLoad(target: ExampleTarget) {
         val data = readBytes("thorvg/test/resources/test1.svg") ?: error("missing SVG test asset")
         TvgPicture().apply {
             loadData(data, "svg", copy = true).require()
             size = TvgPoint(SIZE.toFloat(), SIZE.toFloat())
-            canvas.add(this).require()
+            target.add(this).require()
         }
     }
 }

@@ -27,7 +27,7 @@
 package cn.enaium.thorvg.example.scene
 
 import cn.enaium.thorvg.TvgBlendMethod
-import cn.enaium.thorvg.TvgCanvas
+import cn.enaium.thorvg.example.common.ExampleTarget
 import cn.enaium.thorvg.TvgColor
 import cn.enaium.thorvg.TvgColorStop
 import cn.enaium.thorvg.TvgGradient
@@ -43,7 +43,7 @@ import cn.enaium.thorvg.example.common.ExampleScene
 import cn.enaium.thorvg.example.common.runSdlExample
 
 /**
- * Official ThorVG scene demos, rendered to PNG:
+ * Official ThorVG scene demos, shown in an SDL window:
  * - `Scene`: nested scenes and a hand-built star
  * - `SceneBlending`: scene blend modes, opacity, scaling
  * - `SceneEffects`: gaussian blur, fill, tint and tritone post effects
@@ -65,7 +65,7 @@ object SceneExample {
     fun run() = runSdlExample("ThorVG Scene", scenes())
 
     /** Port of `src/Scene.cpp`. */
-    private fun scene(canvas: TvgCanvas) {
+    private fun scene(target: ExampleTarget) {
         val root = TvgScene()
 
         TvgShape().apply {
@@ -105,16 +105,16 @@ object SceneExample {
             inner.add(this).require()
         }
         root.add(inner).require()
-        canvas.add(root).require()
+        target.add(root).require()
     }
 
     /** Port of `src/SceneBlending.cpp`. */
-    private fun sceneBlending(canvas: TvgCanvas) {
+    private fun sceneBlending(target: ExampleTarget) {
         // Background.
         TvgShape().apply {
             appendRect(0f, 0f, SIZE.toFloat(), SIZE.toFloat()).require()
             fillColor = TvgColor(100, 100, 100)
-            canvas.add(this).require()
+            target.add(this).require()
         }
 
         val first = TvgScene()
@@ -131,7 +131,7 @@ object SceneExample {
             strokeColor = TvgColor.WHITE
             first.add(this).require()
         }
-        canvas.add(first).require()
+        target.add(first).require()
 
         val second = TvgScene()
         second.opacity = 127
@@ -164,11 +164,11 @@ object SceneExample {
             scale(3f).require()
             second.add(this).require()
         }
-        canvas.add(second).require()
+        target.add(second).require()
     }
 
     /** Port of `src/SceneEffects.cpp` using ThorVG's bundled test SVG. */
-    private fun sceneEffects(canvas: TvgCanvas) {
+    private fun sceneEffects(target: ExampleTarget) {
         val cellSize = 400f
         val svgPath = "thorvg/test/resources/test0.svg"
 
@@ -182,18 +182,18 @@ object SceneExample {
             val blur = TvgScene()
             blur.add(pictureAt(cellSize * i, 0f)).require()
             blur.addGaussianBlur(sigma = 10.0, direction = i, border = 0, quality = 100).require()
-            canvas.add(blur).require()
+            target.add(blur).require()
         }
 
         val fill = TvgScene()
         fill.add(pictureAt(0f, cellSize)).require()
         fill.addFill(TvgColor(0, 255, 0, 255)).require()
-        canvas.add(fill).require()
+        target.add(fill).require()
 
         val tint = TvgScene()
         tint.add(pictureAt(cellSize, cellSize)).require()
         tint.addTint(TvgColor.BLACK, TvgColor(0, 255, 0), 100.0).require()
-        canvas.add(tint).require()
+        target.add(tint).require()
 
         val tritone = TvgScene()
         tritone.add(pictureAt(cellSize * 2f, cellSize)).require()
@@ -203,11 +203,11 @@ object SceneExample {
             highlight = TvgColor.WHITE,
             blend = 0,
         ).require()
-        canvas.add(tritone).require()
+        target.add(tritone).require()
     }
 
     /** Port of the shape-only blocks of `src/Masking.cpp`. */
-    private fun masking(canvas: TvgCanvas) {
+    private fun masking(target: ExampleTarget) {
         // Alpha mask with a nested alpha mask.
         TvgShape().apply {
             appendRect(0f, 0f, 300f, 300f).require()
@@ -222,7 +222,7 @@ object SceneExample {
             }
             mask.setMask(nested, TvgMaskMethod.ALPHA).require()
             setMask(mask, TvgMaskMethod.ALPHA).require()
-            canvas.add(this).require()
+            target.add(this).require()
         }
 
         // Inverse-alpha mask with a nested inverse-alpha mask.
@@ -239,7 +239,7 @@ object SceneExample {
             }
             mask.setMask(nested, TvgMaskMethod.INVERSE_ALPHA).require()
             setMask(mask, TvgMaskMethod.INVERSE_ALPHA).require()
-            canvas.add(this).require()
+            target.add(this).require()
         }
 
         // Luma mask.
@@ -256,7 +256,7 @@ object SceneExample {
             }
             mask.setMask(nested, TvgMaskMethod.LUMA).require()
             setMask(mask, TvgMaskMethod.LUMA).require()
-            canvas.add(this).require()
+            target.add(this).require()
         }
 
         // Inverse-luma mask.
@@ -273,12 +273,12 @@ object SceneExample {
             }
             mask.setMask(nested, TvgMaskMethod.INVERSE_LUMA).require()
             setMask(mask, TvgMaskMethod.INVERSE_LUMA).require()
-            canvas.add(this).require()
+            target.add(this).require()
         }
     }
 
     /** Port of `src/Clipping.cpp` (the SVG block uses a bundled PNG instead). */
-    private fun clipping(canvas: TvgCanvas) {
+    private fun clipping(target: ExampleTarget) {
         val first = TvgScene()
         TvgShape().apply {
             starPath(this)
@@ -305,7 +305,7 @@ object SceneExample {
             appendCircle(200f, 230f, 130f).require()
             translate(10f, 10f).require()
         }
-        canvas.add(first).require()
+        target.add(first).require()
 
         TvgShape().apply {
             starPath(this)
@@ -322,7 +322,7 @@ object SceneExample {
                 appendRect(500f, 120f, 200f, 200f).require()
                 translate(20f, 20f).require()
             }
-            canvas.add(this).require()
+            target.add(this).require()
         }
 
         TvgPicture().apply {
@@ -335,7 +335,7 @@ object SceneExample {
                 appendCircle(200f, 650f, 50f).require()
                 translate(20f, 20f).require()
             }
-            canvas.add(this).require()
+            target.add(this).require()
         }
 
         TvgShape().apply {
@@ -345,7 +345,7 @@ object SceneExample {
                 appendCircle(600f, 550f, 150f).require()
                 strokeWidth = 20f
             }
-            canvas.add(this).require()
+            target.add(this).require()
         }
     }
 
