@@ -11,6 +11,7 @@ group = rootProject.group
 version = rootProject.version
 
 val thorvgDir = rootProject.projectDir.resolve("thorvg")
+val kotlinPluginVersion: String = libs.versions.kotlin.get()
 val hostOs = System.getProperty("os.name").lowercase()
 val hostArch = System.getProperty("os.arch").lowercase()
 
@@ -89,7 +90,7 @@ fun konanDataDir(): File =
 
 /** The Kotlin/Native compiler distribution used by this project. */
 fun kotlinNativeHome(): File? {
-    val version = libs.versions.kotlin.get()
+    val version = kotlinPluginVersion
     return konanDataDir().listFiles()
         ?.filter { it.isDirectory && it.name.startsWith("kotlin-native-prebuilt-") && it.name.endsWith("-$version") }
         ?.maxByOrNull { it.lastModified() }
@@ -287,7 +288,7 @@ val ensureKonanAndroidToolchain = tasks.register<Exec>("ensureKonanAndroidToolch
     onlyIf { konanAndroidToolchainPath() == null }
     doFirst {
         val home = kotlinNativeHome() ?: throw GradleException(
-            "Kotlin/Native distribution for ${libs.versions.kotlin.get()} not found in ${konanDataDir()}",
+            "Kotlin/Native distribution for $kotlinPluginVersion not found in ${konanDataDir()}",
         )
         val isWindows = hostOs.contains("win")
         val compiler = File(home, if (isWindows) "bin/konanc.bat" else "bin/konanc")
