@@ -25,7 +25,7 @@ package cn.enaium.thorvg.benchmark
 import cn.enaium.sdl.SDL
 import cn.enaium.sdl.SDLInitFlags
 
-internal fun runBenchmarks(args: Array<String>): Int {
+fun runBenchmarks(args: Array<String>): Int {
     val parsed = parseCli(args)
     when (parsed) {
         is CliResult.Help -> {

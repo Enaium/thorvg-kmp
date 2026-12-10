@@ -1,4 +1,5 @@
 import org.gradle.internal.os.OperatingSystem
+import org.jetbrains.kotlin.gradle.targets.wasm.nodejs.WasmNodeJsEnvSpec
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform) apply false
@@ -18,89 +19,73 @@ allprojects {
 }
 
 
-// ==================== Shared wasm runtime for examples ====================
-// The per-example wasmJs executables share one staged runtime directory:
-// the Emscripten SDL3 and ThorVG modules, their npm packages, test assets and
-// the browser/Node hosts. `:examples:<name>:stageWasmApp` copies each app in.
+// ==================== Browser resources for Kotlin/Wasm ====================
+// The standard Kotlin/Wasm browser tasks (wasmJsBrowserDevelopmentRun /
+// wasmJsBrowserDistribution) load one shared resource directory: the browser
+// bootstrap, the Emscripten SDL3/ThorVG modules and the ThorVG test assets.
 
-val wasmRuntime = layout.buildDirectory.dir("wasm-runtime")
+val wasmBrowserDir = layout.buildDirectory.dir("wasm-browser")
+val wasmNpmDir = layout.buildDirectory.dir("wasm-npm")
 val wasmExampleAssets = listOf(
     "test0.svg", "test1.svg", "test2.svg", "test3.svg", "test4.svg",
     "test.png", "test.jpg", "test.webp", "rawimage_200x300.raw",
     "test.lot", "PublicSans-Regular.ttf",
 )
 
-val stageWasmRuntimeFiles = tasks.register<Copy>("stageWasmRuntimeFiles") {
-    from(layout.projectDirectory.dir("examples/wasm")) {
-        include("*.mjs", "*.json", "*.html")
+val stageWasmNpmPackageJson = tasks.register<Copy>("stageWasmNpmPackageJson") {
+    from(layout.projectDirectory.dir("wasm/browser")) {
+        include("package.json")
+    }
+    into(wasmNpmDir)
+}
+
+val npmInstallWasmBrowser = tasks.register<Exec>("npmInstallWasmBrowser") {
+    group = "wasm"
+    description = "Installs @enaium/sdl-kmp for the browser resource bundle."
+    dependsOn(stageWasmNpmPackageJson)
+    workingDir = wasmNpmDir.get().asFile
+    commandLine("npm", "install", "--no-audit", "--no-fund")
+    inputs.file(wasmNpmDir.map { it.file("package.json") })
+    outputs.dir(wasmNpmDir.map { it.dir("node_modules") })
+}
+
+val installThorvgWasmPackage = tasks.register<Sync>("installThorvgWasmPackage") {
+    group = "wasm"
+    description = "Copies the staged @enaium/thorvg-kmp package next to the SDL package."
+    dependsOn(":thorvg-kmp:assembleWasmNpm", npmInstallWasmBrowser)
+    from(project(":thorvg-kmp").layout.buildDirectory.dir("npm"))
+    into(wasmNpmDir.map { it.dir("node_modules/@enaium/thorvg-kmp") })
+}
+
+val stageWasmBrowser = tasks.register<Sync>("stageWasmBrowser") {
+    group = "wasm"
+    description = "Stages the browser bootstrap, SDL3/ThorVG modules and ThorVG test assets."
+    dependsOn(installThorvgWasmPackage)
+    into(wasmBrowserDir)
+    from(layout.projectDirectory.dir("wasm/browser")) {
+        include("*.mjs", "*.html")
+    }
+    from(wasmNpmDir.map { it.dir("node_modules/@enaium/sdl-kmp") }) {
+        into("vendor/@enaium/sdl-kmp")
+    }
+    from(wasmNpmDir.map { it.dir("node_modules/@enaium/thorvg-kmp") }) {
+        into("vendor/@enaium/thorvg-kmp")
     }
     from(layout.projectDirectory.dir("thorvg/test/resources")) {
         include(wasmExampleAssets)
         into("assets/thorvg/test/resources")
     }
-    into(wasmRuntime)
 }
 
-val npmInstallWasmRuntime = tasks.register<Exec>("npmInstallWasmRuntime") {
-    group = "wasm"
-    description = "Installs @enaium/sdl-kmp into the shared wasm runtime."
-    dependsOn(stageWasmRuntimeFiles)
-    workingDir = wasmRuntime.get().asFile
-    commandLine("npm", "install", "--no-audit", "--no-fund")
-    inputs.file(wasmRuntime.map { it.file("package.json") })
-    outputs.dir(wasmRuntime.map { it.dir("node_modules") })
-}
-
-val installThorvgWasmPackage = tasks.register<Sync>("installThorvgWasmPackage") {
-    group = "wasm"
-    description = "Copies the staged @enaium/thorvg-kmp package into the wasm runtime."
-    dependsOn(":thorvg-kmp:assembleWasmNpm", npmInstallWasmRuntime)
-    from(project(":thorvg-kmp").layout.buildDirectory.dir("npm"))
-    into(wasmRuntime.map { it.dir("node_modules/@enaium/thorvg-kmp") })
-}
-
-tasks.register("stageWasmRuntime") {
-    group = "wasm"
-    description = "Stages the shared SDL3 + ThorVG wasm runtime and npm packages."
-    dependsOn(installThorvgWasmPackage)
-}
-
-
-// ==================== Example wasmJs targets ====================
-// Each cross-platform example is also a standalone Kotlin/Wasm executable.
-// The shared runtime (SDL3 + ThorVG Emscripten modules and test assets) lives
-// in build/wasm-runtime; stageWasmApp copies the example under runtime/apps.
+// ==================== Example shared configuration ====================
 subprojects {
     if (!path.startsWith(":examples:thorvg_") || path == ":examples:thorvg_android") {
         return@subprojects
     }
     plugins.withId("org.jetbrains.kotlin.multiplatform") {
-        val exampleName = name
-        val appModule = "thorvg-kmp-examples-$exampleName.mjs"
-        val runtimeDir = rootProject.layout.buildDirectory.dir("wasm-runtime")
-        val wasmOutput = layout.buildDirectory.dir("compileSync/wasmJs/main/developmentExecutable/kotlin")
-
-        tasks.register<Copy>("stageWasmApp") {
-            group = "wasm"
-            description = "Stages this example under the shared wasm runtime."
-            dependsOn("compileDevelopmentExecutableKotlinWasmJs")
-            dependsOn(":stageWasmRuntime")
-            from(wasmOutput)
-            into(runtimeDir.map { it.dir("apps/$exampleName") })
-            doLast {
-                val module = runtimeDir.get().dir("apps/$exampleName").file(appModule).asFile
-                check(module.isFile) { "expected wasm module $module" }
-            }
+        tasks.matching { it.name == "wasmJsProcessResources" }.configureEach {
+            dependsOn(":stageWasmBrowser")
         }
-
-        tasks.register<Exec>("runWasm") {
-            group = "wasm"
-            description = "Runs this example headlessly under Node with the SDL dummy driver."
-            dependsOn("stageWasmApp")
-            workingDir = rootProject.projectDir
-            commandLine("node", runtimeDir.get().file("runner.mjs").asFile.absolutePath, exampleName)
-        }
-
         tasks.withType<JavaExec>().configureEach {
             if (name == "jvmRun") {
                 workingDir = rootProject.projectDir
@@ -109,7 +94,6 @@ subprojects {
                 }
             }
         }
-
         tasks.withType<Exec>().matching { it.name.startsWith("runDebugExecutable") }.configureEach {
             workingDir = rootProject.projectDir
         }
@@ -126,17 +110,12 @@ gradle.projectsEvaluated {
             workingDir = rootProject.projectDir
         }
     }
-    val wasmExamples = subprojects.filter {
+    val browserProjects = subprojects.filter {
         it.path.startsWith(":examples:thorvg_") && it.path != ":examples:thorvg_android"
-    }
-    tasks.register("stageWasmExamples") {
+    } + project(":benchmarks")
+    tasks.register("buildWasmBrowserDistributions") {
         group = "wasm"
-        description = "Stages every example under build/wasm-runtime/apps."
-        dependsOn(wasmExamples.map { "${it.path}:stageWasmApp" })
-    }
-    tasks.register("runAllWasmExamples") {
-        group = "wasm"
-        description = "Runs every example headlessly under Node."
-        dependsOn(wasmExamples.map { "${it.path}:runWasm" })
+        description = "Builds every example and benchmark with Kotlin's wasmJsBrowserDistribution."
+        dependsOn(browserProjects.map { "${it.path}:wasmJsBrowserDistribution" })
     }
 }

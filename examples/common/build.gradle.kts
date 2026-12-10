@@ -19,7 +19,9 @@ kotlin {
     linuxX64()
     linuxArm64()
     mingwX64()
-    wasmJs()
+    wasmJs {
+        browser()
+    }
 
     sourceSets {
         commonMain {

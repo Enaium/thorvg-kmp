@@ -14,7 +14,7 @@ name: Test
 #   Android x64 -> androidNative klibs, Android AAR + android-jvm AAR, APK
 #   Windows x64 -> windows JNI artifact, mingwX64 test
 #   Linux x64   -> wasmJs klib + Emscripten module + npm staging, every
-#                  example's Kotlin/Wasm executable under Node
+#                  example and benchmark through Kotlin's browser tasks
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -258,8 +258,11 @@ jobs:
           :android-jvm:publishToMavenLocal
           --continue
 
-      - name: Assemble Android example APK
-        run: ./gradlew --no-daemon :examples:thorvg_android:assembleDebug
+      - name: Assemble Android example and benchmark APKs
+        run: >
+          ./gradlew --no-daemon
+          :examples:thorvg_android:assembleDebug
+          :benchmarks:android-app:assembleDebug
 
   test-windows:
     name: Test Windows x64 (MinGW)
@@ -313,7 +316,7 @@ jobs:
         run: ./gradlew --no-daemon :thorvg-kmp:mingwX64Test
 
   test-wasm:
-    name: Test WebAssembly (wasmJs + npm package)
+    name: Test Kotlin/Wasm browser distributions
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -347,5 +350,5 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Build the Emscripten module and run every wasm example
-        run: ./gradlew --no-daemon :thorvg-kmp:assembleWasmNpm :runAllWasmExamples
+      - name: Build every Kotlin/Wasm browser distribution
+        run: ./gradlew --no-daemon :stageWasmBrowser :buildWasmBrowserDistributions

@@ -1,5 +1,7 @@
 package cn.enaium.thorvg.example.gradients
 
+import cn.enaium.thorvg.example.common.runWasmExample
+
 fun main() {
-    GradientsExample.run()
+    runWasmExample { GradientsExample.run() }
 }

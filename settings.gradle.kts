@@ -16,6 +16,23 @@ dependencyResolutionManagement {
         google()
         mavenLocal()
         mavenCentral()
+        // Kotlin/Wasm's toolchain downloads Node and Binaryen from their
+        // release servers. PREFER_SETTINGS hides the repositories the plugin
+        // adds per-project, so declare the same Ivy layouts here.
+        ivy("https://nodejs.org/dist") {
+            patternLayout {
+                artifact("v[revision]/[artifact]-v[revision]-[classifier].[ext]")
+            }
+            metadataSources { artifact() }
+            content { includeGroup("org.nodejs") }
+        }
+        ivy("https://github.com/WebAssembly/binaryen/releases/download") {
+            patternLayout {
+                artifact("version_[revision]/binaryen-version_[revision]-[classifier].[ext]")
+            }
+            metadataSources { artifact() }
+            content { includeGroup("com.github.webassembly") }
+        }
     }
 }
 
@@ -23,6 +40,8 @@ rootProject.name = "thorvg-kmp"
 
 include(":thorvg-kmp")
 include(":benchmarks")
+include(":benchmarks:android-app")
+project(":benchmarks:android-app").projectDir = file("benchmarks/android-app")
 
 // Per-OS/arch JNI artifacts that bundle the prebuilt libthorvg_jni shared
 // library as a classpath resource. NativeLoader extracts the matching one at

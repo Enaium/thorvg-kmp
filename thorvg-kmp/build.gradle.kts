@@ -636,7 +636,7 @@ tasks.register<Exec>("publishWasmNpm") {
 }
 
 // Kotlin/Wasm tests cannot synchronously initialize the Emscripten module;
-// the per-example wasm executables (examples/wasm) are the runtime checks.
+// the Kotlin browser distributions under examples/ are the runtime checks.
 tasks.matching { it.name == "wasmJsTest" }.configureEach {
     enabled = false
 }
@@ -679,7 +679,9 @@ kotlin {
     androidNativeX64()
     androidNativeX86()
 
-    wasmJs()
+    wasmJs {
+        browser()
+    }
 
     targets.withType<KotlinNativeTarget> {
         val targetName = name

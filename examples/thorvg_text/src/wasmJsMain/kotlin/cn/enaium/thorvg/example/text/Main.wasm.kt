@@ -1,5 +1,7 @@
 package cn.enaium.thorvg.example.text
 
+import cn.enaium.thorvg.example.common.runWasmExample
+
 fun main() {
-    TextExample.run()
+    runWasmExample { TextExample.run() }
 }

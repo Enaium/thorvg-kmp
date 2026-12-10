@@ -1,0 +1,8 @@
+{
+  "name": "thorvg-kmp-browser-runtime",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@enaium/sdl-kmp": "1.0.16-fixed.3.4.22"
+  }
+}

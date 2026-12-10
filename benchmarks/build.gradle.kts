@@ -3,6 +3,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.android.kmp.library)
 }
 
 group = rootProject.group
@@ -16,6 +17,29 @@ kotlin {
         mainRun {
             mainClass = "cn.enaium.thorvg.benchmark.Main_jvmKt"
         }
+    }
+
+    android {
+        namespace = "cn.enaium.thorvg.benchmark"
+        compileSdk = 36
+        minSdk = 24
+
+        compilations.configureEach {
+            compileTaskProvider.configure {
+                compilerOptions {
+                    jvmTarget.set(JvmTarget.JVM_21)
+                }
+            }
+        }
+    }
+
+    wasmJs {
+        browser {
+            commonWebpackConfig {
+                outputFileName = "app.js"
+            }
+        }
+        binaries.executable()
     }
 
     macosArm64 { binaries.executable() }
@@ -32,6 +56,10 @@ kotlin {
                 implementation(libs.kotlinx.io.core)
             }
         }
+
+        getByName("wasmJsMain") {
+            resources.srcDir(rootProject.layout.buildDirectory.dir("wasm-browser"))
+        }
     }
 }
 
@@ -42,6 +70,10 @@ tasks.withType<JavaExec>().configureEach {
             jvmArgs("--enable-native-access=ALL-UNNAMED", "-XstartOnFirstThread")
         }
     }
+}
+
+tasks.matching { it.name == "wasmJsProcessResources" }.configureEach {
+    dependsOn(":stageWasmBrowser")
 }
 
 gradle.projectsEvaluated {

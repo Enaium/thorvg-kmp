@@ -38,6 +38,18 @@ measures ThorVG's CPU renderer and the two SDL presentation APIs. The 25
 multi-image assets are copied from the upstream repository under their CC0
 license.
 
+## Targets
+
+- JVM and Kotlin/Native executables
+- Android app (`benchmarks/android-app`, SDL_Renderer path)
+- Kotlin/Wasm browser executable via the standard Kotlin browser tasks
+
+The browser target runs a fixed short benchmark (`rect`, 200 objects, 10
+frames) after initializing the SDL3/ThorVG Emscripten modules and prints the
+statistics to the browser console. The Android app runs a short 120-frame,
+500-object SDL_Renderer benchmark and logs the exit status under
+`ThorVGBenchmark`. Both use `--output=none`.
+
 ## Usage
 
 The default configuration mirrors the upstream suite: `rect`, both presentation
@@ -58,6 +70,18 @@ surface is exactly the requested resolution.
 # Every workload on the SDL renderer
 ./gradlew :benchmarks:jvmRun --args="--benchmark=all --present=renderer \
   --frames=10 --warmup=1 --width=640 --height=360 --count=200"
+```
+
+Browser and Android targets use the Kotlin/Wasm browser tasks and an
+`SDLActivity` app respectively:
+
+```bash
+./gradlew :benchmarks:wasmJsBrowserDevelopmentRun
+./gradlew :benchmarks:wasmJsBrowserDistribution
+./gradlew :benchmarks:android-app:assembleDebug
+adb install -r benchmarks/android-app/build/outputs/apk/debug/android-app-debug.apk
+adb shell am start -n cn.enaium.thorvg.benchmark.android/.MainActivity
+adb logcat -s ThorVGBenchmark SDL/APP
 ```
 
 Kotlin/Native does not receive argv through `main`; pass the same options in

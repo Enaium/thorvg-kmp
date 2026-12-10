@@ -1,5 +1,7 @@
 package cn.enaium.thorvg.example.scene
 
+import cn.enaium.thorvg.example.common.runWasmExample
+
 fun main() {
-    SceneExample.run()
+    runWasmExample { SceneExample.run() }
 }

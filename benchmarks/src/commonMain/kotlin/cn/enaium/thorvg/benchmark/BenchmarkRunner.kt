@@ -91,12 +91,14 @@ internal fun runSingleBenchmark(
                     println("StdDev: ${format(stats.stddevMs)} ms")
                     println("FPS:    ${format(stats.fps)}")
 
-                    val path = "${options.outputDir}/${workload.name}-${api.id}.json"
-                    writeBenchmarkText(
-                        path,
-                        resultsJson(options, workload, api, width, height, frameTimes, stats),
-                    )
-                    println("Results: $path")
+                    if (options.outputDir != "none") {
+                        val path = "${options.outputDir}/${workload.name}-${api.id}.json"
+                        writeBenchmarkText(
+                            path,
+                            resultsJson(options, workload, api, width, height, frameTimes, stats),
+                        )
+                        println("Results: $path")
+                    }
                     return true
                 }
             }

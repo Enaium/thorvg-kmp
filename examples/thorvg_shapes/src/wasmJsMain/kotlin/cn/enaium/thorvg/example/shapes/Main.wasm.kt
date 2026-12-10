@@ -1,5 +1,7 @@
 package cn.enaium.thorvg.example.shapes
 
+import cn.enaium.thorvg.example.common.runWasmExample
+
 fun main() {
-    ShapesExample.run()
+    runWasmExample { ShapesExample.run() }
 }

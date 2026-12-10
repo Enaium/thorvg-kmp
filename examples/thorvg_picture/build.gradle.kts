@@ -21,7 +21,11 @@ kotlin {
     mingwX64 { binaries.executable() }
 
     wasmJs {
-        nodejs()
+        browser {
+            commonWebpackConfig {
+                outputFileName = "app.js"
+            }
+        }
         binaries.executable()
     }
 
@@ -36,6 +40,10 @@ kotlin {
             dependencies {
                 implementation(project(":examples:common"))
             }
+        }
+
+        getByName("wasmJsMain") {
+            resources.srcDir(rootProject.layout.buildDirectory.dir("wasm-browser"))
         }
     }
 }
