@@ -131,9 +131,33 @@ fun hasMingwCrossToolchain(): Boolean = onPath("x86_64-w64-mingw32-g++")
 
 fun hasAarch64CrossToolchain(): Boolean = onPath("aarch64-linux-gnu-g++")
 
+fun xcrun(vararg args: String): String {
+    val process = ProcessBuilder("xcrun", *args).redirectErrorStream(true).start()
+    val output = process.inputStream.bufferedReader().use { it.readText() }.trim()
+    val exit = process.waitFor()
+    if (exit != 0 || output.isEmpty()) {
+        throw GradleException("xcrun ${args.joinToString(" ")} failed (exit $exit): $output")
+    }
+    return output
+}
+
+fun appleSdkPath(targetName: String): String {
+    val tv = targetName.startsWith("tvos")
+    val simulator = targetName.contains("Simulator") || targetName == "iosX64"
+    val sdk = when {
+        tv && simulator -> "appletvsimulator"
+        tv -> "appletvos"
+        simulator -> "iphonesimulator"
+        else -> "iphoneos"
+    }
+    return xcrun("--sdk", sdk, "--show-sdk-path")
+}
+
 fun canBuildNativeTarget(targetName: String): Boolean = when {
     hostOs.contains("mac") && (
-            targetName.startsWith("macos")
+            targetName.startsWith("macos") ||
+                    targetName.startsWith("ios") ||
+                    targetName.startsWith("tvos")
             ) -> true
 
     hostOs.contains("linux") && targetName == "linuxX64" -> true
@@ -141,8 +165,8 @@ fun canBuildNativeTarget(targetName: String): Boolean = when {
             (hostArch == "aarch64" || hostArch == "arm64" || hasAarch64CrossToolchain()) -> true
 
     // The Kotlin/Native compiler ships a matching MinGW sysroot, so the same
-    // cross toolchain works on Linux and macOS.
-    (hostOs.contains("linux") || hostOs.contains("mac")) &&
+    // cross toolchain works on Windows, Linux and macOS.
+    (hostOs.contains("linux") || hostOs.contains("mac") || hostOs.contains("win")) &&
             targetName == "mingwX64" && hasMingwCrossToolchain() -> true
 
     targetName.startsWith("androidNative") && (konanAndroidToolchainPath() != null || ndkPrebuiltDir() != null) -> true
@@ -156,6 +180,12 @@ fun canBuildNativeTarget(targetName: String): Boolean = when {
 
 // CPU engine + all file loaders + the GIF saver. Static loader modules are
 // forced so the archive has no runtime dependency on system image libraries.
+// Kotlin/Native's Linux linker uses an older glibc sysroot than Ubuntu 24.04's
+// C++ compiler. glibc 2.38+ redirects strtol/strtoul to __isoc23_* symbols,
+// which that linker cannot resolve. Force the legacy symbols for ThorVG's
+// Linux objects; the only behavioral difference is C23 binary-literal parsing.
+val glibcC23CompatHeader = project.file("native/glibc_c23_compat.h")
+
 val thorvgMesonOptions = listOf(
     "-Ddefault_library=static",
     "-Dbindings=capi",
@@ -172,7 +202,48 @@ val thorvgMesonOptions = listOf(
     "-Dtools=",
 )
 
+fun appleMesonCrossFile(targetName: String): String {
+    val tv = targetName.startsWith("tvos")
+    val simulator = targetName.contains("Simulator") || targetName == "iosX64"
+    val arch = if (targetName.endsWith("X64")) "x86_64" else "arm64"
+    val cpuFamily = if (arch == "arm64") "aarch64" else "x86_64"
+    val sdk = if (tv) {
+        if (simulator) "appletvsimulator" else "appletvos"
+    } else {
+        if (simulator) "iphonesimulator" else "iphoneos"
+    }
+    val minFlag = when {
+        tv && simulator -> "-mtvos-simulator-version-min=15.0"
+        tv -> "-mtvos-version-min=15.0"
+        simulator -> "-mios-simulator-version-min=15.0"
+        else -> "-miphoneos-version-min=15.0"
+    }
+    val sdkPath = appleSdkPath(targetName)
+    val flags = "['-arch', '$arch', '-isysroot', '$sdkPath', '$minFlag']"
+    return """
+        [binaries]
+        c = 'clang'
+        cpp = 'clang++'
+        ar = 'ar'
+        strip = 'strip'
+
+        [built-in options]
+        c_args = $flags
+        cpp_args = $flags
+        c_link_args = $flags
+        cpp_link_args = $flags
+
+        [host_machine]
+        system = 'darwin'
+        cpu_family = '$cpuFamily'
+        cpu = '$cpuFamily'
+        endian = 'little'
+    """.trimIndent()
+}
+
 fun mesonCrossFile(targetName: String): String? = when {
+    targetName.startsWith("ios") || targetName.startsWith("tvos") -> appleMesonCrossFile(targetName)
+
     targetName == "macosX64" -> """
         [binaries]
         c = ['clang', '-arch', 'x86_64']
@@ -219,6 +290,10 @@ fun mesonCrossFile(targetName: String): String? = when {
         cpp = 'aarch64-linux-gnu-g++'
         ar = 'aarch64-linux-gnu-ar'
         strip = 'aarch64-linux-gnu-strip'
+
+        [built-in options]
+        c_args = ['-include', '${glibcC23CompatHeader.absolutePath}']
+        cpp_args = ['-include', '${glibcC23CompatHeader.absolutePath}']
 
         [host_machine]
         system = 'linux'
@@ -278,6 +353,12 @@ fun mesonCrossFile(targetName: String): String? = when {
 
     else -> null
 }
+
+fun linuxC23NativeFile(): String = """
+    [built-in options]
+    c_args = ['-include', '${glibcC23CompatHeader.absolutePath}']
+    cpp_args = ['-include', '${glibcC23CompatHeader.absolutePath}']
+""".trimIndent()
 
 // Kotlin/Native's Android target toolchain is downloaded lazily by konanc
 // (a ~450 MB archive). Trigger that download before Meson needs the compiler.
@@ -344,6 +425,11 @@ fun registerThorvgBuild(targetName: String) {
             val crossFilePath = crossFile?.let {
                 File(buildDir, "cross.ini").apply { writeText(it + "\n") }.absolutePath
             }
+            val nativeFilePath = if (targetName == "linuxX64") {
+                File(buildDir, "native.ini").apply { writeText(linuxC23NativeFile() + "\n") }.absolutePath
+            } else {
+                null
+            }
             stamp.writeText(crossStamp)
             val alreadyConfigured = File(buildDir, "build.ninja").isFile
             val args = mutableListOf(
@@ -358,6 +444,7 @@ fun registerThorvgBuild(targetName: String) {
                 "--libdir=.",
             )
             if (crossFilePath != null) args += "--cross-file=$crossFilePath"
+            if (nativeFilePath != null) args += "--native-file=$nativeFilePath"
             args += thorvgMesonOptions
             commandLine(args)
         }
@@ -371,6 +458,7 @@ fun registerThorvgBuild(targetName: String) {
         workingDir = buildDir
         commandLine(ninjaExecutable, "-C", buildDir.absolutePath)
         inputs.dir(thorvgDir)
+        inputs.file(glibcC23CompatHeader)
         inputs.property("mesonOptions", thorvgMesonOptions)
         // The cross file is resolved at execution time (Android's toolchain is
         // downloaded on demand), so always run ninja; ninja itself is
@@ -390,6 +478,11 @@ fun registerThorvgBuild(targetName: String) {
 listOf(
     "macosArm64",
     "macosX64",
+    "iosArm64",
+    "iosX64",
+    "iosSimulatorArm64",
+    "tvosArm64",
+    "tvosSimulatorArm64",
     "linuxX64",
     "linuxArm64",
     "mingwX64",
@@ -671,6 +764,11 @@ kotlin {
 
     macosArm64()
     macosX64()
+    iosArm64()
+    iosX64()
+    iosSimulatorArm64()
+    tvosArm64()
+    tvosSimulatorArm64()
     linuxX64()
     linuxArm64()
     mingwX64()

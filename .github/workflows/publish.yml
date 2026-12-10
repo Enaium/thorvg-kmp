@@ -6,8 +6,8 @@ name: Publish
 # Maven Central coordinates are immutable, so every publication is produced by
 # exactly one runner:
 #
-#   macos-latest   -> :thorvg-kmp metadata + jvm + macosArm64/macosX64 klibs
-#                     + thorvg-kmp-jni-jvm-darwin-{aarch64,x86_64}
+#   macos-latest   -> :thorvg-kmp metadata + jvm + Apple klibs
+#                     (macos/iOS/tvOS) + thorvg-kmp-jni-jvm-darwin-{aarch64,x86_64}
 #   ubuntu-latest  -> :thorvg-kmp linuxX64/linuxArm64/mingwX64 klibs
 #                     + thorvg-kmp-jni-jvm-linux-{x86_64,aarch64}
 #   ubuntu-latest  -> :thorvg-kmp androidNative* klibs + android AAR
@@ -27,7 +27,7 @@ name: Publish
 
 jobs:
   publish-macos:
-    name: Publish macOS (metadata + jvm + macOS klibs + darwin JNI)
+    name: Publish Apple (metadata + jvm + macOS/iOS/tvOS klibs + darwin JNI)
     runs-on: macos-latest
     steps:
       - name: Check out repository
@@ -63,6 +63,11 @@ jobs:
           :thorvg-kmp:publishJvmPublicationToMavenCentralRepository
           :thorvg-kmp:publishMacosArm64PublicationToMavenCentralRepository
           :thorvg-kmp:publishMacosX64PublicationToMavenCentralRepository
+          :thorvg-kmp:publishIosArm64PublicationToMavenCentralRepository
+          :thorvg-kmp:publishIosX64PublicationToMavenCentralRepository
+          :thorvg-kmp:publishIosSimulatorArm64PublicationToMavenCentralRepository
+          :thorvg-kmp:publishTvosArm64PublicationToMavenCentralRepository
+          :thorvg-kmp:publishTvosSimulatorArm64PublicationToMavenCentralRepository
           :jni-jvm-darwin-aarch64:publishMavenPublicationToMavenCentralRepository
           :jni-jvm-darwin-x86_64:publishMavenPublicationToMavenCentralRepository
           --continue

@@ -14,7 +14,7 @@ cn.enaium.thorvg:thorvg-kmp:1.0.0-fixed.1.1.4
 | --- | --- | --- |
 | JVM | macOS arm64 / x86_64, Linux x86_64 / aarch64, Windows x86_64 | JNI (`libthorvg_jni`) packaged per OS/arch |
 | Android | x86, x86_64, armeabi-v7a, arm64-v8a | JNI `libthorvg_jni.so` in `thorvg-kmp-android-jvm` |
-| Kotlin/Native | `macosArm64`, `macosX64`, `linuxX64`, `linuxArm64`, `mingwX64`, `androidNativeArm64`, `androidNativeArm32`, `androidNativeX64`, `androidNativeX86` | ThorVG static archive embedded in each klib |
+| Kotlin/Native | `macosArm64`, `macosX64`, `iosArm64`, `iosX64`, `iosSimulatorArm64`, `tvosArm64`, `tvosSimulatorArm64`, `linuxX64`, `linuxArm64`, `mingwX64`, `androidNativeArm64`, `androidNativeArm32`, `androidNativeX64`, `androidNativeX86` | ThorVG static archive embedded in each klib |
 | Kotlin/Wasm | `wasmJs` (browser and Node) | Emscripten module (`@enaium/thorvg-kmp` npm package) + JS glue |
 
 The build enables the CPU engine, the SVG/PNG/JPG/WebP/GIF/Lottie/TTF/OTF loaders and the GIF saver.
@@ -259,8 +259,14 @@ klibs, which is why releases publish each target from the runner that can build 
 ```bash
 ./gradlew :thorvg-kmp:jvmTest
 ./gradlew :thorvg-kmp:macosArm64Test
+./gradlew :thorvg-kmp:iosSimulatorArm64Test
 ./gradlew :thorvg-kmp:linuxX64Test
 ```
+
+Apple targets are verified on a macOS host with Xcode (macOS arm64 tests, iOS simulator
+tests, and compile/link checks for the device and x86_64 simulator targets). The GitHub
+Test workflow intentionally has no macOS runner; it covers Linux, Windows, Android and
+Kotlin/Wasm.
 
 ## Publishing
 
@@ -268,7 +274,7 @@ klibs, which is why releases publish each target from the runner that can build 
   `.github/workflows/test.yml`).
 - `.github/workflows/publish.yml` publishes immutable Maven Central coordinates from the matching
   runners:
-  - macOS: metadata, JVM, macOS klibs and the `darwin-*` JNI artifacts
+  - macOS: metadata, JVM, macOS/iOS/tvOS klibs and the `darwin-*` JNI artifacts
   - Linux: `linuxX64`, `linuxArm64`, `mingwX64` klibs and the `linux-*` JNI artifacts
   - Android: `androidNative*` klibs, the Android AAR and the `android-jvm` AAR
   - Windows: the `windows-x86_64` JNI artifact

@@ -4,6 +4,8 @@ compilerOpts = -DTVG_STATIC
 # ThorVG is a C++ library with a C API shim; the final Kotlin/Native binary
 # must link the C++ runtime the static archive was compiled against.
 linkerOpts.osx = -lc++
+linkerOpts.ios = -lc++
+linkerOpts.tvos = -lc++
 linkerOpts.linux = -lstdc++ -lpthread -ldl -lm
 linkerOpts.mingw = -lstdc++ -static-libstdc++ -static-libgcc
 linkerOpts.android = -lc++_static -lc++abi -ldl -lm
