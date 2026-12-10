@@ -142,6 +142,8 @@ val configureJniLibrary by tasks.registering(Exec::class) {
                 "-DJNI_INCLUDE_DIR=$javaHome/include",
                 "-DJNI_INCLUDE_DIR_PLATFORM=$jniIncludePlatform",
                 "-DCMAKE_LIBRARY_OUTPUT_DIRECTORY=${nativeOutputDir.absolutePath}",
+                // Windows treats DLLs as RUNTIME outputs, not LIBRARY outputs.
+                "-DCMAKE_RUNTIME_OUTPUT_DIRECTORY=${nativeOutputDir.absolutePath}",
             ) + cmakeFlags,
         )
     }
