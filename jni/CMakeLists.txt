@@ -41,9 +41,12 @@ target_link_libraries(thorvg_jni PRIVATE ${THORVG_LIBRARY})
 # DLL dependencies.
 if(WIN32 AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     target_link_options(thorvg_jni PRIVATE
+        # -static makes the MinGW driver link libgcc, libstdc++ and
+        # libwinpthread statically; otherwise the extracted DLL needs
+        # MinGW runtime DLLs that are not on the JVM's loader path.
+        -static
         -static-libgcc
         -static-libstdc++
-        -Wl,-Bstatic -lwinpthread -Wl,-Bdynamic
     )
 endif()
 
