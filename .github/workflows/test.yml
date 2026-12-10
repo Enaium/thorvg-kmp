@@ -2,19 +2,13 @@ name: Test
 
 "on":
   workflow_dispatch:
-    inputs:
-      run_apple_local_maven:
-        description: "Opt in to the macOS Apple publish-to-Maven-Local check (normally run locally)"
-        type: boolean
-        default: false
 
 # Builds and tests each non-Apple platform on the runner that can build it,
 # publishes every artifact to the local Maven repository with signatures, and
 # runs the official-example ports on the JVM and natively.
 #
-# Apple targets (macOS, iOS and tvOS) are built and tested locally because they
-# require a macOS/Xcode host. `publishAppleToMavenLocal` is the local command;
-# the opt-in Apple job below is skipped unless run_apple_local_maven is true.
+# Apple targets (macOS, iOS, tvOS and watchOS) require a macOS/Xcode host and
+# are verified locally with ./gradlew publishAppleToMavenLocal.
 #
 #   Linux x64   -> linuxX64/linuxArm64/mingwX64 klibs, linux JNI artifacts,
 #                  JVM/linux native tests, JVM/linux examples, benchmark link
@@ -28,9 +22,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test-apple-local-maven:
-    name: Apple Maven Local (opt-in; normally local)
-    if: ${{ inputs.run_apple_local_maven }}
+  test-apple:
+    name: Apple
+    if: false
     runs-on: macos-latest
     steps:
       - name: Check out repository
@@ -63,8 +57,29 @@ jobs:
           publishAppleToMavenLocal
           --continue
 
+      - name: Publish macOS JNI artifacts to Maven Local with signing
+        run: >
+          ./gradlew --no-daemon --stacktrace
+          -Psigning.keyId="${{ secrets.SIGNING_KEY_ID }}"
+          -Psigning.secretKeyRingFile="${{ runner.temp }}/signing-key.gpg"
+          -Psigning.password="${{ secrets.SIGNING_PASSWORD }}"
+          :jni-jvm-darwin-aarch64:publishToMavenLocal
+          :jni-jvm-darwin-x86_64:publishToMavenLocal
+
       - name: Run Apple tests
         run: ./gradlew --no-daemon :thorvg-kmp:jvmTest :thorvg-kmp:macosArm64Test :thorvg-kmp:iosSimulatorArm64Test
+
+      - name: Link Apple device, tvOS and watchOS tests
+        run: >
+          ./gradlew --no-daemon
+          :thorvg-kmp:linkDebugTestIosArm64
+          :thorvg-kmp:linkDebugTestIosX64
+          :thorvg-kmp:linkDebugTestTvosArm64
+          :thorvg-kmp:linkDebugTestTvosSimulatorArm64
+          :thorvg-kmp:linkDebugTestWatchosArm64
+          :thorvg-kmp:linkDebugTestWatchosDeviceArm64
+          :thorvg-kmp:linkDebugTestWatchosSimulatorArm64
+          :thorvg-kmp:linkDebugTestWatchosX64
 
   test-linux:
     name: Test Linux x64

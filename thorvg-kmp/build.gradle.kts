@@ -143,8 +143,12 @@ fun xcrun(vararg args: String): String {
 
 fun appleSdkPath(targetName: String): String {
     val tv = targetName.startsWith("tvos")
-    val simulator = targetName.contains("Simulator") || targetName == "iosX64"
+    val watch = targetName.startsWith("watchos")
+    val simulator = targetName.contains("Simulator") ||
+            targetName == "iosX64" || targetName == "watchosX64"
     val sdk = when {
+        watch && simulator -> "watchsimulator"
+        watch -> "watchos"
         tv && simulator -> "appletvsimulator"
         tv -> "appletvos"
         simulator -> "iphonesimulator"
@@ -157,7 +161,8 @@ fun canBuildNativeTarget(targetName: String): Boolean = when {
     hostOs.contains("mac") && (
             targetName.startsWith("macos") ||
                     targetName.startsWith("ios") ||
-                    targetName.startsWith("tvos")
+                    targetName.startsWith("tvos") ||
+                    targetName.startsWith("watchos")
             ) -> true
 
     hostOs.contains("linux") && targetName == "linuxX64" -> true
@@ -204,15 +209,27 @@ val thorvgMesonOptions = listOf(
 
 fun appleMesonCrossFile(targetName: String): String {
     val tv = targetName.startsWith("tvos")
-    val simulator = targetName.contains("Simulator") || targetName == "iosX64"
-    val arch = if (targetName.endsWith("X64")) "x86_64" else "arm64"
-    val cpuFamily = if (arch == "arm64") "aarch64" else "x86_64"
-    val sdk = if (tv) {
-        if (simulator) "appletvsimulator" else "appletvos"
-    } else {
-        if (simulator) "iphonesimulator" else "iphoneos"
+    val watch = targetName.startsWith("watchos")
+    val simulator = targetName.contains("Simulator") ||
+            targetName == "iosX64" || targetName == "watchosX64"
+    val arch = when {
+        targetName == "watchosArm64" -> "arm64_32"
+        targetName.endsWith("X64") -> "x86_64"
+        else -> "arm64"
+    }
+    val cpuFamily = when (arch) {
+        "x86_64" -> "x86_64"
+        "armv7k" -> "arm"
+        else -> "aarch64"
+    }
+    val sdk = when {
+        watch -> if (simulator) "watchsimulator" else "watchos"
+        tv -> if (simulator) "appletvsimulator" else "appletvos"
+        else -> if (simulator) "iphonesimulator" else "iphoneos"
     }
     val minFlag = when {
+        watch && simulator -> "-mwatchos-simulator-version-min=9.0"
+        watch -> "-mwatchos-version-min=9.0"
         tv && simulator -> "-mtvos-simulator-version-min=15.0"
         tv -> "-mtvos-version-min=15.0"
         simulator -> "-mios-simulator-version-min=15.0"
@@ -242,7 +259,9 @@ fun appleMesonCrossFile(targetName: String): String {
 }
 
 fun mesonCrossFile(targetName: String): String? = when {
-    targetName.startsWith("ios") || targetName.startsWith("tvos") -> appleMesonCrossFile(targetName)
+    targetName.startsWith("ios") ||
+            targetName.startsWith("tvos") ||
+            targetName.startsWith("watchos") -> appleMesonCrossFile(targetName)
 
     targetName == "macosX64" -> """
         [binaries]
@@ -404,6 +423,12 @@ fun registerThorvgBuild(targetName: String) {
     val outputDir = layout.buildDirectory.dir("native/$targetName").get().asFile
     val buildDir = layout.buildDirectory.dir("meson-$targetName").get().asFile
     val libraryFile = File(outputDir, "libthorvg-1.a")
+    // watchOS has no pthread in the SDK; ThorVG's worker scheduler is optional.
+    val targetMesonOptions = if (targetName.startsWith("watchos")) {
+        thorvgMesonOptions.map { if (it == "-Dthreads=true") "-Dthreads=false" else it }
+    } else {
+        thorvgMesonOptions
+    }
 
     val configure = tasks.register<Exec>("configureThorvg_$targetName") {
         group = "native"
@@ -452,7 +477,7 @@ fun registerThorvgBuild(targetName: String) {
             )
             if (crossFilePath != null) args += "--cross-file=$crossFilePath"
             if (nativeFilePath != null) args += "--native-file=$nativeFilePath"
-            args += thorvgMesonOptions
+            args += targetMesonOptions
             commandLine(args)
         }
     }
@@ -466,7 +491,7 @@ fun registerThorvgBuild(targetName: String) {
         commandLine(ninjaExecutable, "-C", buildDir.absolutePath)
         inputs.dir(thorvgDir)
         inputs.file(glibcC23CompatHeader)
-        inputs.property("mesonOptions", thorvgMesonOptions)
+        inputs.property("mesonOptions", targetMesonOptions)
         // The cross file is resolved at execution time (Android's toolchain is
         // downloaded on demand), so always run ninja; ninja itself is
         // incremental.
@@ -490,6 +515,10 @@ listOf(
     "iosSimulatorArm64",
     "tvosArm64",
     "tvosSimulatorArm64",
+    "watchosArm64",
+    "watchosDeviceArm64",
+    "watchosSimulatorArm64",
+    "watchosX64",
     "linuxX64",
     "linuxArm64",
     "mingwX64",
@@ -776,6 +805,10 @@ kotlin {
     iosSimulatorArm64()
     tvosArm64()
     tvosSimulatorArm64()
+    watchosArm64()
+    watchosDeviceArm64()
+    watchosSimulatorArm64()
+    watchosX64()
     linuxX64()
     linuxArm64()
     mingwX64()

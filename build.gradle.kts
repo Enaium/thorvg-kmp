@@ -36,6 +36,10 @@ tasks.register("publishAppleToMavenLocal") {
         ":thorvg-kmp:publishIosSimulatorArm64PublicationToMavenLocal",
         ":thorvg-kmp:publishTvosArm64PublicationToMavenLocal",
         ":thorvg-kmp:publishTvosSimulatorArm64PublicationToMavenLocal",
+        ":thorvg-kmp:publishWatchosArm64PublicationToMavenLocal",
+        ":thorvg-kmp:publishWatchosDeviceArm64PublicationToMavenLocal",
+        ":thorvg-kmp:publishWatchosSimulatorArm64PublicationToMavenLocal",
+        ":thorvg-kmp:publishWatchosX64PublicationToMavenLocal",
         ":jni-jvm-darwin-aarch64:publishToMavenLocal",
         ":jni-jvm-darwin-x86_64:publishToMavenLocal",
     )

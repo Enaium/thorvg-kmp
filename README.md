@@ -14,7 +14,7 @@ cn.enaium.thorvg:thorvg-kmp:1.0.0-fixed.1.1.4
 | --- | --- | --- |
 | JVM | macOS arm64 / x86_64, Linux x86_64 / aarch64, Windows x86_64 | JNI (`libthorvg_jni`) packaged per OS/arch |
 | Android | x86, x86_64, armeabi-v7a, arm64-v8a | JNI `libthorvg_jni.so` in `thorvg-kmp-android-jvm` |
-| Kotlin/Native (Apple) | `macosArm64`, `macosX64`, `iosArm64`, `iosX64`, `iosSimulatorArm64`, `tvosArm64`, `tvosSimulatorArm64` | ThorVG static archive embedded in each klib |
+| Kotlin/Native (Apple) | `macosArm64`, `macosX64`, `iosArm64`, `iosX64`, `iosSimulatorArm64`, `tvosArm64`, `tvosSimulatorArm64`, `watchosArm64`, `watchosDeviceArm64`, `watchosSimulatorArm64`, `watchosX64` | ThorVG static archive embedded in each klib |
 | Kotlin/Native (other) | `linuxX64`, `linuxArm64`, `mingwX64`, `androidNativeArm64`, `androidNativeArm32`, `androidNativeX64`, `androidNativeX86` | ThorVG static archive embedded in each klib |
 | Kotlin/Wasm | `wasmJs` (browser and Node) | Emscripten module (`@enaium/thorvg-kmp` npm package) + JS glue |
 
@@ -23,26 +23,28 @@ GL and WebGPU canvases are not compiled in.
 
 ### Apple targets
 
-macOS, iOS and tvOS klibs are built locally from the ThorVG submodule with Meson and Xcode,
-which embeds the matching `libthorvg-1.a` in every klib. Minimum deployment targets are
-macOS 12.0 and iOS/tvOS 15.0; iOS and tvOS device plus simulator targets are included. The
-GitHub Test workflow does not schedule a macOS runner, so Apple targets are verified on a local
-Mac (macOS arm64 tests, iOS simulator tests, and compile/link checks for the device and x86_64
-simulator targets). The examples and benchmark apps remain macOS/JVM/Android/Wasm applications;
-iOS/tvOS support is the published KMP library surface.
+macOS, iOS, tvOS and watchOS klibs are built locally from the ThorVG submodule with Meson and
+Xcode, which embeds the matching `libthorvg-1.a` in every klib. Minimum deployment targets are
+macOS 12.0, iOS/tvOS 15.0 and watchOS 9.0. Apple targets are verified on a local Mac (macOS arm64
+tests, iOS simulator tests, and compile/link checks for device, tvOS and watchOS targets). ThorVG's
+worker scheduler is disabled for watchOS.
+The examples and benchmark apps remain macOS/JVM/Android/Wasm applications; iOS/tvOS/watchOS
+support is the published KMP library surface.
 
 ```bash
 # Compile every Apple target
 ./gradlew :thorvg-kmp:compileKotlinMacosArm64 :thorvg-kmp:compileKotlinMacosX64 \
   :thorvg-kmp:compileKotlinIosArm64 :thorvg-kmp:compileKotlinIosX64 \
   :thorvg-kmp:compileKotlinIosSimulatorArm64 :thorvg-kmp:compileKotlinTvosArm64 \
-  :thorvg-kmp:compileKotlinTvosSimulatorArm64
+  :thorvg-kmp:compileKotlinTvosSimulatorArm64 :thorvg-kmp:compileKotlinWatchosArm64 \
+  :thorvg-kmp:compileKotlinWatchosDeviceArm64 :thorvg-kmp:compileKotlinWatchosSimulatorArm64 \
+  :thorvg-kmp:compileKotlinWatchosX64
 
-# Run locally available tests; tvOS tests need a tvOS simulator runtime
+# Run locally available tests; tvOS/watchOS tests need the matching runtime
 ./gradlew :thorvg-kmp:macosArm64Test :thorvg-kmp:iosSimulatorArm64Test
 
-# Test every Apple publication (metadata, JVM, macOS/iOS/tvOS klibs and
-# darwin JNI artifacts) against Maven Local with signing
+# Test every Apple publication (metadata, JVM, macOS/iOS/tvOS/watchOS klibs
+# and darwin JNI artifacts) against Maven Local with signing
 ./gradlew publishAppleToMavenLocal
 ```
 
@@ -295,7 +297,7 @@ klibs, which is why releases publish each target from the runner that can build 
   `.github/workflows/test.yml`).
 - `.github/workflows/publish.yml` publishes immutable Maven Central coordinates from the matching
   runners:
-  - macOS: metadata, JVM, macOS/iOS/tvOS klibs and the `darwin-*` JNI artifacts
+  - Apple: metadata, JVM, macOS/iOS/tvOS/watchOS klibs and the `darwin-*` JNI artifacts
   - Linux: `linuxX64`, `linuxArm64`, `mingwX64` klibs and the `linux-*` JNI artifacts
   - Android: `androidNative*` klibs, the Android AAR and the `android-jvm` AAR
   - Windows: the `windows-x86_64` JNI artifact

@@ -7,7 +7,8 @@ name: Publish
 # exactly one runner:
 #
 #   macos-latest   -> :thorvg-kmp metadata + jvm + Apple klibs
-#                     (macos/iOS/tvOS) + thorvg-kmp-jni-jvm-darwin-{aarch64,x86_64}
+#                     (macOS/iOS/tvOS/watchOS)
+#                     + thorvg-kmp-jni-jvm-darwin-{aarch64,x86_64}
 #   ubuntu-latest  -> :thorvg-kmp linuxX64/linuxArm64/mingwX64 klibs
 #                     + thorvg-kmp-jni-jvm-linux-{x86_64,aarch64}
 #   ubuntu-latest  -> :thorvg-kmp androidNative* klibs + android AAR
@@ -68,6 +69,10 @@ jobs:
           :thorvg-kmp:publishIosSimulatorArm64PublicationToMavenCentralRepository
           :thorvg-kmp:publishTvosArm64PublicationToMavenCentralRepository
           :thorvg-kmp:publishTvosSimulatorArm64PublicationToMavenCentralRepository
+          :thorvg-kmp:publishWatchosArm64PublicationToMavenCentralRepository
+          :thorvg-kmp:publishWatchosDeviceArm64PublicationToMavenCentralRepository
+          :thorvg-kmp:publishWatchosSimulatorArm64PublicationToMavenCentralRepository
+          :thorvg-kmp:publishWatchosX64PublicationToMavenCentralRepository
           :jni-jvm-darwin-aarch64:publishMavenPublicationToMavenCentralRepository
           :jni-jvm-darwin-x86_64:publishMavenPublicationToMavenCentralRepository
           --continue
