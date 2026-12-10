@@ -256,12 +256,21 @@ klibs, which is why releases publish each target from the runner that can build 
   - Linux: `linuxX64`, `linuxArm64`, `mingwX64` klibs and the `linux-*` JNI artifacts
   - Android: `androidNative*` klibs, the Android AAR and the `android-jvm` AAR
   - Windows: the `windows-x86_64` JNI artifact
-  - Linux: the `wasmJs` klib and the `@enaium/thorvg-kmp` npm package
-    (Emscripten module + JS glue)
+  - Linux: the `wasmJs` klib
 
-Required secrets: `MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_PASSWORD`, `SIGNING_KEY` (base64 PGP
-secret key), `SIGNING_KEY_ID`, `SIGNING_PASSWORD`, `NPM_PUBLISH_KEY` (npm token for
-`@enaium/thorvg-kmp`). The npm publish task also accepts `-Pnpm.publish.key=<token>` locally.
+GitHub Actions publishes Maven Central artifacts only. The `@enaium/thorvg-kmp` npm package is
+published manually from a developer machine:
+
+```bash
+./gradlew :thorvg-kmp:publishWasmNpm -Pnpm.publish.key=<token>
+# or put npm.publish.key=<token> in ~/.gradle/gradle.properties
+```
+
+Use `-Pnpm.publish.dry-run=true` to validate the package without uploading it.
+
+Required GitHub secrets: `MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_PASSWORD`, `SIGNING_KEY` (base64 PGP
+secret key), `SIGNING_KEY_ID`, `SIGNING_PASSWORD`. The npm token is local-only and is never read by
+the publish workflow.
 
 ## License
 
