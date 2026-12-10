@@ -1,0 +1,11 @@
+.gradle
+build/
+!gradle/wrapper/gradle-wrapper.jar
+local.properties
+.idea/
+.kotlin
+.DS_Store
+*.iml
+out/
+hs_err_pid*.log
+replay_pid*.log

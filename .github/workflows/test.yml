@@ -1,0 +1,277 @@
+name: Test
+
+"on":
+  workflow_dispatch:
+
+# Builds and tests each platform on the runner that can build it, publishes
+# every artifact to the local Maven repository with signatures, and runs the
+# official-example ports on the JVM and natively.
+#
+#   macOS ARM64 -> metadata + jvm + macos klibs, darwin JNI artifacts,
+#                  JVM/native tests, all JVM + macOS examples
+#   Linux x64   -> linuxX64/linuxArm64/mingwX64 klibs, linux JNI artifacts,
+#                  JVM/linux native tests, JVM/linux examples, MinGW link check
+#   Android x64 -> androidNative klibs, Android AAR + android-jvm AAR, APK
+#   Windows x64 -> windows JNI artifact, mingwX64 test
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-macos:
+    name: Test macOS ARM64
+    runs-on: macos-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - name: Configure JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install Meson and Ninja
+        run: brew install meson ninja
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Decode signing key
+        run: |
+          echo "${{ secrets.SIGNING_KEY }}" | tr -d ' \n' | base64 -d > "$RUNNER_TEMP/signing-key.gpg"
+          ls -la "$RUNNER_TEMP/signing-key.gpg"
+          head -c 16 "$RUNNER_TEMP/signing-key.gpg" | od -c | head -2
+
+      - name: Publish macOS artifacts to Maven Local with signing
+        run: >
+          ./gradlew --no-daemon --rerun-tasks --stacktrace
+          -Psigning.keyId="${{ secrets.SIGNING_KEY_ID }}"
+          -Psigning.secretKeyRingFile="${{ runner.temp }}/signing-key.gpg"
+          -Psigning.password="${{ secrets.SIGNING_PASSWORD }}"
+          :thorvg-kmp:publishKotlinMultiplatformPublicationToMavenLocal
+          :thorvg-kmp:publishJvmPublicationToMavenLocal
+          :thorvg-kmp:publishMacosArm64PublicationToMavenLocal
+          :thorvg-kmp:publishMacosX64PublicationToMavenLocal
+          :jni-jvm-darwin-aarch64:publishToMavenLocal
+          :jni-jvm-darwin-x86_64:publishToMavenLocal
+          --continue
+
+      - name: Run JVM tests
+        run: ./gradlew --no-daemon :thorvg-kmp:jvmTest
+
+      - name: Run native tests (macosArm64)
+        run: ./gradlew --no-daemon :thorvg-kmp:macosArm64Test
+
+      - name: Run all JVM examples
+        run: >
+          ./gradlew --no-daemon
+          :examples:thorvg_shapes:jvmRun
+          :examples:thorvg_gradients:jvmRun
+          :examples:thorvg_scene:jvmRun
+          :examples:thorvg_svg:jvmRun
+          :examples:thorvg_picture:jvmRun
+          :examples:thorvg_text:jvmRun
+          :examples:thorvg_lottie:jvmRun
+
+      - name: Run all macOS examples
+        run: >
+          ./gradlew --no-daemon
+          :examples:thorvg_shapes:runDebugExecutableMacosArm64
+          :examples:thorvg_gradients:runDebugExecutableMacosArm64
+          :examples:thorvg_scene:runDebugExecutableMacosArm64
+          :examples:thorvg_svg:runDebugExecutableMacosArm64
+          :examples:thorvg_picture:runDebugExecutableMacosArm64
+          :examples:thorvg_text:runDebugExecutableMacosArm64
+          :examples:thorvg_lottie:runDebugExecutableMacosArm64
+
+      - name: Link macOS x86_64 example
+        run: ./gradlew --no-daemon :examples:thorvg_shapes:linkDebugExecutableMacosX64
+
+  test-linux:
+    name: Test Linux x64
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - name: Configure JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            ninja-build meson cmake \
+            gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 \
+            gcc-aarch64-linux-gnu g++-aarch64-linux-gnu
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Decode signing key
+        run: |
+          echo "${{ secrets.SIGNING_KEY }}" | tr -d ' \n' | base64 -d > "$RUNNER_TEMP/signing-key.gpg"
+          ls -la "$RUNNER_TEMP/signing-key.gpg"
+          head -c 16 "$RUNNER_TEMP/signing-key.gpg" | od -c | head -2
+
+      - name: Publish Linux artifacts to Maven Local with signing
+        run: >
+          ./gradlew --no-daemon --rerun-tasks --stacktrace
+          -Psigning.keyId="${{ secrets.SIGNING_KEY_ID }}"
+          -Psigning.secretKeyRingFile="${{ runner.temp }}/signing-key.gpg"
+          -Psigning.password="${{ secrets.SIGNING_PASSWORD }}"
+          :thorvg-kmp:publishKotlinMultiplatformPublicationToMavenLocal
+          :thorvg-kmp:publishLinuxX64PublicationToMavenLocal
+          :thorvg-kmp:publishLinuxArm64PublicationToMavenLocal
+          :thorvg-kmp:publishMingwX64PublicationToMavenLocal
+          :jni-jvm-linux-x86_64:publishToMavenLocal
+          :jni-jvm-linux-aarch64:publishToMavenLocal
+          --continue
+
+      - name: Run JVM tests
+        run: ./gradlew --no-daemon :thorvg-kmp:jvmTest
+
+      - name: Run native tests (linuxX64)
+        run: ./gradlew --no-daemon :thorvg-kmp:linuxX64Test
+
+      - name: Run all JVM examples
+        run: >
+          ./gradlew --no-daemon
+          :examples:thorvg_shapes:jvmRun
+          :examples:thorvg_gradients:jvmRun
+          :examples:thorvg_scene:jvmRun
+          :examples:thorvg_svg:jvmRun
+          :examples:thorvg_picture:jvmRun
+          :examples:thorvg_text:jvmRun
+          :examples:thorvg_lottie:jvmRun
+
+      - name: Run all Linux examples
+        run: >
+          ./gradlew --no-daemon
+          :examples:thorvg_shapes:runDebugExecutableLinuxX64
+          :examples:thorvg_gradients:runDebugExecutableLinuxX64
+          :examples:thorvg_scene:runDebugExecutableLinuxX64
+          :examples:thorvg_svg:runDebugExecutableLinuxX64
+          :examples:thorvg_picture:runDebugExecutableLinuxX64
+          :examples:thorvg_text:runDebugExecutableLinuxX64
+          :examples:thorvg_lottie:runDebugExecutableLinuxX64
+
+      - name: Link MinGW example
+        run: ./gradlew --no-daemon :examples:thorvg_shapes:linkDebugExecutableMingwX64
+
+  test-android:
+    name: Test Android (androidNative + AARs + APK)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - name: Configure JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install Meson and Ninja
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build meson
+
+      - name: Install Android NDK and platform
+        run: |
+          yes | ${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager --install \
+            "ndk;27.0.12077973" "platforms;android-36" >/dev/null
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Decode signing key
+        run: |
+          echo "${{ secrets.SIGNING_KEY }}" | tr -d ' \n' | base64 -d > "$RUNNER_TEMP/signing-key.gpg"
+
+      - name: Build androidNative klibs
+        run: >
+          ./gradlew --no-daemon --stacktrace
+          :thorvg-kmp:compileKotlinAndroidNativeArm64
+          :thorvg-kmp:compileKotlinAndroidNativeArm32
+          :thorvg-kmp:compileKotlinAndroidNativeX64
+          :thorvg-kmp:compileKotlinAndroidNativeX86
+
+      - name: Publish Android artifacts to Maven Local with signing
+        run: >
+          ./gradlew --no-daemon --rerun-tasks --stacktrace
+          -Psigning.keyId="${{ secrets.SIGNING_KEY_ID }}"
+          -Psigning.secretKeyRingFile="${{ runner.temp }}/signing-key.gpg"
+          -Psigning.password="${{ secrets.SIGNING_PASSWORD }}"
+          :thorvg-kmp:publishAndroidNativeArm64PublicationToMavenLocal
+          :thorvg-kmp:publishAndroidNativeArm32PublicationToMavenLocal
+          :thorvg-kmp:publishAndroidNativeX64PublicationToMavenLocal
+          :thorvg-kmp:publishAndroidNativeX86PublicationToMavenLocal
+          :thorvg-kmp:publishAndroidPublicationToMavenLocal
+          :android-jvm:publishToMavenLocal
+          --continue
+
+      - name: Assemble Android example APK
+        run: ./gradlew --no-daemon :examples:thorvg_android:assembleDebug
+
+  test-windows:
+    name: Test Windows x64 (MinGW)
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - name: Configure JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install CMake, MinGW, Meson and Ninja
+        shell: pwsh
+        run: |
+          choco install cmake mingw -y --no-progress
+          echo "C:\Program Files\CMake\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          echo "C:\ProgramData\chocolatey\lib\mingw\tools\install\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          python -m pip install --upgrade meson ninja
+          $scripts = python -c "import sysconfig; print(sysconfig.get_path('scripts'))"
+          echo "$scripts" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Decode signing key
+        shell: pwsh
+        run: |
+          [IO.File]::WriteAllBytes(
+            "$env:RUNNER_TEMP\signing-key.gpg",
+            [Convert]::FromBase64String("${{ secrets.SIGNING_KEY }}")
+          )
+
+      - name: Publish Windows JNI artifact to Maven Local with signing
+        shell: cmd
+        run: >
+          ./gradlew --no-daemon --stacktrace
+          -Psigning.keyId="${{ secrets.SIGNING_KEY_ID }}"
+          -Psigning.secretKeyRingFile="${{ runner.temp }}\signing-key.gpg"
+          -Psigning.password="${{ secrets.SIGNING_PASSWORD }}"
+          :jni-jvm-windows-x86_64:publishToMavenLocal
+
+      - name: Run JVM tests
+        run: ./gradlew --no-daemon :thorvg-kmp:jvmTest
+
+      - name: Run native tests (mingwX64)
+        run: ./gradlew --no-daemon :thorvg-kmp:mingwX64Test
