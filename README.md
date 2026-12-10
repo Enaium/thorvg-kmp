@@ -40,6 +40,10 @@ iOS/tvOS support is the published KMP library surface.
 
 # Run locally available tests; tvOS tests need a tvOS simulator runtime
 ./gradlew :thorvg-kmp:macosArm64Test :thorvg-kmp:iosSimulatorArm64Test
+
+# Test every Apple publication (metadata, JVM, macOS/iOS/tvOS klibs and
+# darwin JNI artifacts) against Maven Local with signing
+./gradlew publishAppleToMavenLocal
 ```
 
 ## Architecture

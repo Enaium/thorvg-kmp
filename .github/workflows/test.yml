@@ -110,11 +110,8 @@ jobs:
           ./gradlew --no-daemon :benchmarks:jvmRun --args="--benchmark=rect
           --present=renderer --frames=2 --warmup=1 --width=320 --height=180 --count=50"
 
-      - name: Link MinGW example and benchmark
-        run: >
-          ./gradlew --no-daemon
-          :examples:thorvg_shapes:linkDebugExecutableMingwX64
-          :benchmarks:linkDebugExecutableLinuxX64
+      - name: Link Linux benchmark
+        run: ./gradlew --no-daemon :benchmarks:linkDebugExecutableLinuxX64
 
   test-android:
     name: Test Android (androidNative + AARs + APK)

@@ -19,6 +19,29 @@ allprojects {
 }
 
 
+// ==================== Local Apple verification ====================
+// The Test workflow intentionally has no macOS runner. This aggregate mirrors
+// its former Apple publication step so signing and local Maven resolution can
+// be verified on a Mac before publishing.
+tasks.register("publishAppleToMavenLocal") {
+    group = "verification"
+    description = "Publishes every Apple klib and darwin JNI artifact to Maven Local."
+    dependsOn(
+        ":thorvg-kmp:publishKotlinMultiplatformPublicationToMavenLocal",
+        ":thorvg-kmp:publishJvmPublicationToMavenLocal",
+        ":thorvg-kmp:publishMacosArm64PublicationToMavenLocal",
+        ":thorvg-kmp:publishMacosX64PublicationToMavenLocal",
+        ":thorvg-kmp:publishIosArm64PublicationToMavenLocal",
+        ":thorvg-kmp:publishIosX64PublicationToMavenLocal",
+        ":thorvg-kmp:publishIosSimulatorArm64PublicationToMavenLocal",
+        ":thorvg-kmp:publishTvosArm64PublicationToMavenLocal",
+        ":thorvg-kmp:publishTvosSimulatorArm64PublicationToMavenLocal",
+        ":jni-jvm-darwin-aarch64:publishToMavenLocal",
+        ":jni-jvm-darwin-x86_64:publishToMavenLocal",
+    )
+}
+
+
 // ==================== Browser resources for Kotlin/Wasm ====================
 // The standard Kotlin/Wasm browser tasks (wasmJsBrowserDevelopmentRun /
 // wasmJsBrowserDistribution) load one shared resource directory: the browser

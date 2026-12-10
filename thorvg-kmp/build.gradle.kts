@@ -302,12 +302,18 @@ fun mesonCrossFile(targetName: String): String? = when {
         endian = 'little'
     """.trimIndent()
 
-    targetName == "mingwX64" -> """
+    targetName == "mingwX64" -> {
+        // Chocolatey's MinGW-Builds distribution ships prefixed gcc/g++, but
+        // only unprefixed ar/strip; Homebrew and distro cross toolchains use
+        // the prefixed names. Pick whichever is actually on PATH.
+        val ar = listOf("x86_64-w64-mingw32-ar", "ar").firstOrNull(::onPath) ?: "ar"
+        val strip = listOf("x86_64-w64-mingw32-strip", "strip").firstOrNull(::onPath) ?: "strip"
+        """
         [binaries]
         c = 'x86_64-w64-mingw32-gcc'
         cpp = 'x86_64-w64-mingw32-g++'
-        ar = 'x86_64-w64-mingw32-ar'
-        strip = 'x86_64-w64-mingw32-strip'
+        ar = '$ar'
+        strip = '$strip'
 
         [host_machine]
         system = 'windows'
@@ -315,6 +321,7 @@ fun mesonCrossFile(targetName: String): String? = when {
         cpu = 'x86_64'
         endian = 'little'
     """.trimIndent()
+    }
 
     targetName.startsWith("androidNative") -> {
         val toolchain = konanAndroidToolchainPath()

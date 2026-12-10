@@ -100,7 +100,10 @@ when {
             "-DCMAKE_SYSTEM_PROCESSOR=x86_64",
             "-DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc",
             "-DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++",
-            "-DCMAKE_RC_COMPILER=x86_64-w64-mingw32-windres",
+            // Chocolatey's MinGW-Builds distribution has unprefixed windres.
+            "-DCMAKE_RC_COMPILER=${
+                listOf("x86_64-w64-mingw32-windres", "windres").firstOrNull(::onPath) ?: "windres"
+            }",
         )
     }
 }
